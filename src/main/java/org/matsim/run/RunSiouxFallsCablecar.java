@@ -229,7 +229,7 @@ public class RunSiouxFallsCablecar extends MATSimApplication {
 		int values = 0;
 		ConfigAliases aliases = new ConfigAliases();
 		if (root != null && root.isObject()) {
-			for (Iterator<Map.Entry<String, JsonNode>> it = root.fields(); it.hasNext(); ) {
+			for (Iterator<Map.Entry<String, JsonNode>> it = root.properties().iterator(); it.hasNext(); ) {
 				Map.Entry<String, JsonNode> module = it.next();
 				ConfigGroup group = config.getModules().get(aliases.resolveAlias(module.getKey(), new ArrayDeque<>()));
 				if (group == null) {
@@ -251,7 +251,7 @@ public class RunSiouxFallsCablecar extends MATSimApplication {
 	/** Checks the keys of {@code node} against {@code group} as {@code ApplicationUtils.applyConfigUpdate} applies them; returns the values. */
 	private int checkYamlGroup(JsonNode node, ConfigGroup group, String path, List<String> unknown) {
 		int values = 0;
-		for (Iterator<Map.Entry<String, JsonNode>> it = node.fields(); it.hasNext(); ) {
+		for (Iterator<Map.Entry<String, JsonNode>> it = node.properties().iterator(); it.hasNext(); ) {
 			Map.Entry<String, JsonNode> field = it.next();
 			String key = field.getKey();
 			JsonNode value = field.getValue();
@@ -353,6 +353,11 @@ public class RunSiouxFallsCablecar extends MATSimApplication {
 		Config config = ConfigUtils.createConfig(new CablecarConfigGroup(), new SBBTransitConfigGroup());
 		new ConfigReader(config).parse(base);
 		config.setContext(base);
+		ConfigGroup baseCablecar = config.getModules().get("cablecar");
+		if (baseCablecar != null && !baseCablecar.getParameterSets(CablecarConfigGroup.FareParameterSet.TYPE).isEmpty()) {
+			throw new IllegalArgumentException("The base config " + base + " has a cablecar module with a fare parameter set; the fare of this run is the one of "
+				+ CABLECAR_CONFIG + ", and a fare in the base would be overwritten without notice. Remove the fare from the base config.");
+		}
 		removeBaseFare(config);
 		URL cablecarConfig = IOUtils.resolveFileOrResource(CABLECAR_CONFIG);
 		new ConfigReader(config).parse(cablecarConfig);

@@ -1,7 +1,7 @@
 # Sioux Falls 2026 with an urban cable car
 
 A MATSim scenario project: an urban aerial cable car (gondola lift) in Sioux Falls, South Dakota (USA). It runs the
-calibrated base scenario [matsim-siouxfalls-2026](https://github.com/TUBS-IVS/matsim-siouxfalls-2026) with the cable
+Sioux Falls 2026 base scenario (calibration in progress) [matsim-siouxfalls-2026](https://github.com/TUBS-IVS/matsim-siouxfalls-2026) with the cable
 car contrib [matsim-cablecar](https://github.com/TUBS-IVS/matsim-cablecar), in the way scenario projects build on
 matsim-berlin: the base comes in unchanged, this repository adds the cable car lines, the runner and the analysis.
 
@@ -79,6 +79,9 @@ Nothing is silently ignored: the run stops with an error and a non-zero exit cod
 on a `--config:` override or `--yaml` value that an option sets afterwards (`controller.lastIteration`,
 `controller.outputDirectory`, `controller.runId` with `--runId`, `cablecar.cablecarFile`), and on a config file that
 sets `cablecar.cablecarFile`. The log lists the mode constants and the fare of the run (`Mode constants of the run`).
+
+Note: the base submodule `scenarios/siouxfalls-2026` is pinned to a commit of the base's branch `feat/initial`. Before this PR is merged,
+it is re-pinned to the merge commit (or a tag) of the base's `main`.
 
 ### The comparison base
 

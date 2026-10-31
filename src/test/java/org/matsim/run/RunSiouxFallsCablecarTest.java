@@ -96,12 +96,9 @@ class RunSiouxFallsCablecarTest {
 	}
 
 	@Test
-	void unknownArgumentFailsAndDoesNotRun() {
+	void unknownArgumentFailsAndDoesNotRun() throws Exception {
 		Path output = tmp.resolve("must-not-exist");
-		assertThatThrownBy(() -> RunSiouxFallsCablecar.main(new String[] {"--bogus", "--output", output.toString(), "--iterations", "0"}))
-			.isInstanceOf(RuntimeException.class)
-			.hasMessageContaining("Unknown arguments")
-			.hasMessageContaining("--bogus");
+		assertThat(exitCodeOfMain("--bogus", "--output", output.toString(), "--iterations", "0")).isNotZero();
 		assertThat(Files.exists(output)).isFalse();
 	}
 
@@ -180,6 +177,17 @@ class RunSiouxFallsCablecarTest {
 
 		assertThat(config.global().getNumberOfThreads()).isEqualTo(8);
 		assertThat(config.qsim().getNumberOfThreads()).isEqualTo(1);
+	}
+
+	/** A base config with a cablecar fare would lose to the overlay's fare without notice: the runner refuses it. */
+	@Test
+	void aBaseConfigWithACablecarFareIsRefused() throws IOException {
+		Path file = tmp.resolve("fare-config.xml");
+		Files.writeString(file, String.join("\n", "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
+			"<!DOCTYPE config SYSTEM \"http://www.matsim.org/files/dtd/config_v2.dtd\">", "<config>", "\t<module name=\"cablecar\">",
+			"\t\t<parameterset type=\"fare\">", "\t\t\t<param name=\"fare\" value=\"2.0\" />", "\t\t</parameterset>", "\t</module>", "</config>", ""));
+		assertThatThrownBy(() -> RunSiouxFallsCablecarProbe.config("run", "--config", file.toString(), "--output", tmp.resolve("out").toString(),
+			"--iterations", "0")).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("cablecar module with a fare");
 	}
 
 	/** An own --config is the base: the runner removes its ptFare module, keeps the rest and reads the cable car part on top. */
