@@ -90,9 +90,8 @@ class RunSiouxFallsCablecarTest {
 		}
 		String text = captured.toString(StandardCharsets.UTF_8);
 		assertThat(code).isZero();
-		assertThat(text).contains("--config", "--output", "--iterations", "--cablecar", "--yaml", "--plans", "--runId",
+		assertThat(text).contains("--config", "--output", "--iterations", "--cablecar", "--no-cablecar", "--yaml", "--plans", "--runId",
 			"--sample", "--config:", "run", "--output and --iterations are required", "ptFare", "scenarios/cablecar/config-cablecar.xml");
-		assertThat(text).doesNotContain("--no-cablecar");
 		assertThat(Files.exists(output)).isFalse();
 	}
 
@@ -146,6 +145,26 @@ class RunSiouxFallsCablecarTest {
 		assertThat(config.scoring().getModes().get("car").getConstant()).isEqualTo(-0.19211930109292855);
 		assertThat(config.scoring().getModes().get("pt").getConstant()).isEqualTo(-0.04074454530231969);
 		assertThat(config.scoring().getModes().get("walk").getConstant()).isEqualTo(0.0);
+	}
+
+	@Test
+	void noCablecarAddsNoSupplyAndKeepsTheFare() {
+		Scenario scenario = RunSiouxFallsCablecarProbe.scenario(false, args("--no-cablecar"));
+		Config config = RunSiouxFallsCablecarProbe.config(args("--no-cablecar", "--sample", "0.05"));
+		CablecarConfigGroup group = ConfigUtils.addOrGetModule(config, CablecarConfigGroup.class);
+
+		assertThat(scenario.getScenarioElement(CablecarSpecification.ELEMENT_NAME)).isNull();
+		assertThat(scenario.getTransitSchedule().getTransitLines().keySet().stream().map(Object::toString)).noneMatch(l -> l.startsWith("cc_"));
+		assertThat(group.getCablecarFile()).isNull();
+		assertThat(group.getFareParameters().getFare()).isEqualTo(1.5);
+		assertThat(group.getSampleSize()).isEqualTo(0.05);
+		assertThat(config.getModules()).doesNotContainKey(RunSiouxFallsCablecar.BASE_FARE_MODULE);
+	}
+
+	@Test
+	void cablecarAndNoCablecarExcludeEachOther() {
+		assertThatThrownBy(() -> RunSiouxFallsCablecarProbe.config(args("--cablecar", "c.xml", "--no-cablecar")))
+			.hasMessageContaining("exclude each other");
 	}
 
 	@Test

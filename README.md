@@ -59,6 +59,7 @@ From an IDE, run the main class `org.matsim.run.RunSiouxFallsCablecar` with the 
 | `--output <dir>` | Output directory, required. An existing one is replaced (`controller.overwriteFiles` of the base config). |
 | `--iterations <n>` | Last iteration, required. |
 | `--cablecar <file>` | Cable car file. Default `scenarios/cablecar/cablecar.xml`; the variants are `cablecar-mdg.xml`, `cablecar-bdg.xml`, `cablecar-tdg.xml` and `cablecar-6seat.xml` in the same directory. |
+| `--no-cablecar` | Run without a cable car: the comparison base of the variants. Same fare and same cost analysis as a variant run (`cablecar_costs.csv` of the bus lines), but no cable car supply. Excludes `--cablecar`. |
 | `--config <file>` | The base config. Default `scenarios/siouxfalls-2026/scenarios/siouxfalls-2026/config.xml`. |
 | `--runId <id>` | Run id, the prefix of the output files. |
 | `--yaml <file>` | Config values in yaml, applied after the config files, e.g. mode constants or a cable car surcharge (`cablecar: fare: - cablecarSurcharge: 0.5`). |
@@ -78,6 +79,16 @@ Nothing is silently ignored: the run stops with an error and a non-zero exit cod
 on a `--config:` override or `--yaml` value that an option sets afterwards (`controller.lastIteration`,
 `controller.outputDirectory`, `controller.runId` with `--runId`, `cablecar.cablecarFile`), and on a config file that
 sets `cablecar.cablecarFile`. The log lists the mode constants and the fare of the run (`Mode constants of the run`).
+
+### The comparison base
+
+The results compare each cable car variant with the same scenario without a cable car. That base is made with
+`--no-cablecar`, not with the base repository's own runner: it has the fare of the cable car contrib (1.50 USD per pt
+trip, no `ptFare`) and the contrib's cost and energy analysis, as the variant runs have, so fare revenue and bus costs
+are comparable. Only the cable car supply is missing (the contrib's way of a run with the fare and without a cable car
+file). Use the same `--sample`, `--plans`, `--yaml` and seed as the variants:
+
+    java -Xmx8g -jar target/matsim-siouxfalls-cablecar-*-runner.jar run --no-cablecar --output output/base --runId base --iterations 500
 
 ### The pt fare
 
@@ -124,7 +135,7 @@ After the release of 2.0.0 (GitHub Packages of TUBS-IVS/matsim-cablecar):
 
     pip install -r scripts/figures/requirements.txt
     python scripts/figures/make_figures.py --run output/run1 --iteration 100     # the PNGs of docs/img
-    python -I scripts/figures/v2runs.py --base <base run> <variant run> ...      # tables of the variant runs
+    python -I scripts/figures/v2runs.py --base <base run> <variant run> ...      # tables of the variant runs; the base: a --no-cablecar run
     python -I scripts/figures/samples.py <100 % run> <10 % run> docs/img/        # sample fidelity
 
 Each script describes its inputs at the top.

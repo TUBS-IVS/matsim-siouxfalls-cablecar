@@ -3,7 +3,8 @@
 
     python -I scripts/figures/v2runs.py --base <base run> <variant run> [<variant run> ...] [--iteration N]
 
-The arguments are output directories of runs: the base run (a run without a cable car), then one directory per cable car
+The arguments are output directories of runs: the base run (a run without a cable car: `--no-cablecar` of
+RunSiouxFallsCablecar, with the same fare and cost analysis as the variants), then one directory per cable car
 variant. The script compares the runs at their last iteration, which has to be the same in all of them (--iteration
 picks another one that the runs wrote analysis files for), and prints one markdown section per variant to stdout, in
 the order of the command line, so that docs/siouxfalls-v2-runs.md can quote the numbers. Every section has seven tables:

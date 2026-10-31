@@ -34,6 +34,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.matsim.api.core.v01.events.PersonMoneyEvent;
+import org.matsim.api.core.v01.events.handler.TransitDriverStartsEventHandler;
 import org.matsim.api.core.v01.events.handler.PersonMoneyEventHandler;
 import org.matsim.application.MATSimApplication;
 import org.matsim.core.api.experimental.events.EventsManager;
@@ -61,6 +62,37 @@ class CablecarFareRunTest {
 		int code = MATSimApplication.execute(RunSiouxFallsCablecar.class, "run", "--output", output.toString(), "--iterations", "0",
 			"--sample", "0.01", "--runId", "fare", "--config:global.numberOfThreads=2");
 		assertThat(code).isZero();
+		checkFares(output);
+	}
+
+	/** The comparison base: no cable car supply, but the same fare (once per pt trip) and the cost analysis of the bus lines. */
+	@Test
+	void theBaseWithoutCablecarChargesTheFareOnceAndWritesTheCosts() throws IOException {
+		Path output = tmp.resolve("base");
+		int code = MATSimApplication.execute(RunSiouxFallsCablecar.class, "run", "--no-cablecar", "--output", output.toString(),
+			"--iterations", "0", "--sample", "0.01", "--runId", "fare", "--config:global.numberOfThreads=2");
+		assertThat(code).isZero();
+
+		checkFares(output);
+		List<String> cablecarLines = new ArrayList<>();
+		EventsManager events = EventsUtils.createEventsManager();
+		events.addHandler((TransitDriverStartsEventHandler) e -> {
+			if (e.getTransitLineId().toString().startsWith("cc_")) {
+				cablecarLines.add(e.getTransitLineId().toString());
+			}
+		});
+		EventsUtils.readEvents(events, output.resolve("fare.output_events.xml.gz").toString());
+		assertThat(cablecarLines).as("cable car services in the base").isEmpty();
+
+		Path costs = output.resolve("ITERS/it.0/fare.0.cablecar_costs.csv");
+		assertThat(costs).as("cost file of the base").isRegularFile();
+		try (BufferedReader reader = IOUtils.getBufferedReader(costs.toString())) {
+			assertThat(reader.readLine()).as("header of the cost file").isNotBlank();
+			assertThat(reader.readLine()).as("a bus line in the cost file").isNotNull();
+		}
+	}
+
+	private static void checkFares(Path output) throws IOException {
 
 		Trips trips = readTrips(output.resolve("fare.output_trips.csv.gz"));
 		List<PersonMoneyEvent> fares = new ArrayList<>();

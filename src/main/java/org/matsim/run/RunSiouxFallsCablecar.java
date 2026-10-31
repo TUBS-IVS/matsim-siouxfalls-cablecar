@@ -62,7 +62,8 @@ import picocli.CommandLine;
 /**
  * Runs the Sioux Falls 2026 scenario with an urban cable car, as a {@link MATSimApplication}: the command {@code run} with
  * {@code --config}, {@code --output}, {@code --iterations}, {@code --runId}, {@code --yaml} and
- * {@code --config:<module>.<param>=<value>} of MATSimApplication, plus {@code --cablecar}, {@code --plans} and {@code --sample}.
+ * {@code --config:<module>.<param>=<value>} of MATSimApplication, plus {@code --cablecar} (or {@code --no-cablecar}, the comparison
+ * base without cable car supply but with the same fare and cost analysis), {@code --plans} and {@code --sample}.
  *
  * <pre>
  * java -jar matsim-siouxfalls-cablecar-*-runner.jar run --output output/run1 --iterations 500
@@ -105,10 +106,14 @@ public class RunSiouxFallsCablecar extends MATSimApplication {
 
 	private static final Logger LOG = LogManager.getLogger(RunSiouxFallsCablecar.class);
 
-	@CommandLine.Option(names = "--cablecar", paramLabel = "<file>", defaultValue = CABLECAR, description = "Cable car file (variants"
+	@CommandLine.Option(names = "--cablecar", paramLabel = "<file>", description = "Cable car file (variants"
 		+ " next to scenarios/cablecar/cablecar.xml: cablecar-mdg.xml, cablecar-bdg.xml, cablecar-tdg.xml, cablecar-6seat.xml)."
-		+ " Relative to the working directory.")
+		+ " Relative to the working directory. Default " + CABLECAR + ". Excludes --no-cablecar.")
 	private String cablecarFile;
+
+	@CommandLine.Option(names = "--no-cablecar", description = "Run without a cable car: the comparison base of the variants. The fare"
+		+ " (cablecar module, parameter set fare) and the cost analysis stay, so its cablecar_costs.csv is comparable. Excludes --cablecar.")
+	private boolean noCablecar;
 
 	@CommandLine.Option(names = "--plans", paramLabel = "<file>", description = "Input plans file, overrides plans.inputPlansFile."
 		+ " Relative to the working directory.")
@@ -146,11 +151,15 @@ public class RunSiouxFallsCablecar extends MATSimApplication {
 			throw new IllegalArgumentException(matched("--iterations") ? "--iterations must be >= 0, but is " + iterations
 				: "--iterations <n> is required");
 		}
+		if (noCablecar && cablecarFile != null) {
+			throw new IllegalArgumentException("--cablecar and --no-cablecar exclude each other");
+		}
 		if (sample != null && !CablecarConfigGroup.isValidSampleSize(sample)) {
 			throw new IllegalArgumentException("--sample must lie in [" + CablecarConfigGroup.MIN_SAMPLE_SIZE + ", 1], but is " + sample);
 		}
 		rejectReplacedOverrides(spec.commandLine().getParseResult().unmatched());
-		Config config = createConfig(loaded.getContext(), absolute(cablecarFile), absolute(plans), sample);
+		Config config = createConfig(loaded.getContext(), noCablecar ? null : absolute(cablecarFile == null ? CABLECAR : cablecarFile),
+			absolute(plans), sample);
 		if (yamlFilename != null) {
 			checkYaml(config, yamlFilename);
 		}
@@ -312,7 +321,7 @@ public class RunSiouxFallsCablecar extends MATSimApplication {
 	/** Draws the sample and scales the bus vehicle types; then adds the cable car supply. */
 	@Override
 	protected void prepareScenario(Scenario scenario) {
-		applyToScenario(scenario, sample);
+		applyToScenario(scenario, noCablecar, sample);
 	}
 
 	@Override
@@ -352,7 +361,9 @@ public class RunSiouxFallsCablecar extends MATSimApplication {
 			throw new IllegalArgumentException("The config files set cablecar.cablecarFile to " + cablecar.getCablecarFile()
 				+ "; the runner takes the cable car file from --cablecar. Remove the parameter from " + base + " or " + cablecarConfig);
 		}
-		cablecar.setCablecarFile(cablecarFile);
+		if (cablecarFile != null) {
+			cablecar.setCablecarFile(cablecarFile);
+		}
 		ConfigUtils.addOrGetModule(config, SBBTransitConfigGroup.class).setDeterministicServiceModes(Set.of("cablecar"));
 		config.transit().setRoutingAlgorithmType(TransitRoutingAlgorithmType.SwissRailRaptor);
 		// registered, so that a --config:swissRailRaptor.* override finds its module (the config file need not list it)
@@ -402,12 +413,16 @@ public class RunSiouxFallsCablecar extends MATSimApplication {
 	 * With a {@code sample} it keeps the share of the persons of {@link #keepSample} and scales the transit vehicle types of the schedule
 	 * by it, before the cable car supply adds the cable car types, which keep their capacity; then it adds the cable car supply.
 	 */
-	static void applyToScenario(Scenario scenario, Double sample) {
+	static void applyToScenario(Scenario scenario, boolean noCablecar, Double sample) {
 		if (sample != null) {
 			keepSample(scenario.getPopulation(), sample, scenario.getConfig().global().getRandomSeed());
 			scaleVehicleTypes(scenario, sample);
 		}
-		CablecarSupplyBuilder.addCablecars(scenario);
+		if (noCablecar) {
+			LOG.info("--no-cablecar: no cable car supply; the fare and the cost analysis of the cablecar module stay");
+		} else {
+			CablecarSupplyBuilder.addCablecars(scenario);
+		}
 	}
 
 	/**
