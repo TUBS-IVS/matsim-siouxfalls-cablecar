@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE cablecar SYSTEM "cablecar_v1.dtd">
+<!--
+     Sioux Falls variant: the first cable car line of cablecar.xml with the MDG technology preset (detachable
+     monocable: 8 seats, 8 s headway, 6.0 m/s rope speed; docs/configuration.md, Technologies). The line names the
+     technology and the distances only. The preset gives the cabin, both headways, the travel times (ceil(distance /
+     rope speed): 268 s and 374 s), the windows and the profiles. Station access and egress 60 s. Waiting areas 60 m2
+     at the boarding stops. Coordinates in EPSG:26914. Compare docs/siouxfalls-cablecar-first-line.md, Variants.
+-->
+<cablecar>
+	<station id="S" name="South" x="681360" y="4822060" accessSeconds="60"/>
+	<station id="M" name="Middle" x="681220" y="4823660" accessSeconds="60"/>
+	<station id="N" name="North" x="681150" y="4825900" accessSeconds="60"/>
+	<line id="L1" technology="MDG">
+		<section id="SM" from="S" to="M" distanceMeters="1606"/>
+		<section id="MN" from="M" to="N" distanceMeters="2241"/>
+		<route id="SN" firstDeparture="06:00:00" lastDeparture="20:00:00">
+			<stop station="S" waitingAreaSquareMeters="60"/>
+			<stop station="M" waitingAreaSquareMeters="60"/>
+			<stop station="N"/>
+		</route>
+		<route id="NS" firstDeparture="06:00:00" lastDeparture="20:00:00">
+			<stop station="N" waitingAreaSquareMeters="60"/>
+			<stop station="M" waitingAreaSquareMeters="60"/>
+			<stop station="S"/>
+		</route>
+	</line>
+</cablecar>

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE cablecar SYSTEM "cablecar_v1.dtd">
+<!--
+     Sioux Falls variant: the first cable car line of cablecar.xml with 6-seat cabins at the same 12 s headway, so only
+     the cabin size differs (docs/siouxfalls-cablecar-first-line.md, Variants). An explicit v1 file without a technology:
+     travel times 268 s and 374 s at 6 m/s; a full cabin boards in 12 s (ceil(6 x 2.0)) and alights in 8 s (ceil(6 x
+     1.2)), so the windows are first stop boarding 0 to 12 with the rope at 16, middle stop alighting 0 to 8, boarding 8
+     to 20 with the rope at 24, last stop alighting 0 to 8. Station access and egress 60 s. Waiting areas 60 m2 at the
+     boarding stops, with waitingAreaCapacity="auto", which gives 200 persons (design section 10.1). The profiles are
+     the placeholders of the grid example. Coordinates in EPSG:26914.
+-->
+<cablecar>
+	<cabinType id="cabin6" capacity="6"/>
+	<serviceTimeProfile id="board" type="triangular" min="1.0" mode="1.4" max="2.0"/>
+	<serviceTimeProfile id="alight" type="triangular" min="0.6" mode="0.9" max="1.2"/>
+	<station id="S" name="South" x="681360" y="4822060" accessSeconds="60"/>
+	<station id="M" name="Middle" x="681220" y="4823660" accessSeconds="60"/>
+	<station id="N" name="North" x="681150" y="4825900" accessSeconds="60"/>
+	<line id="L1" cabinType="cabin6">
+		<section id="SM" from="S" to="M" travelTimeSeconds="268" distanceMeters="1606"/>
+		<section id="MN" from="M" to="N" travelTimeSeconds="374" distanceMeters="2241"/>
+		<route id="SN" firstDeparture="06:00:00" lastDeparture="20:00:00" headwaySeconds="12">
+			<stop station="S" boardingOpen="0" boardingClose="12" ropeCoupling="16" boardingProfile="board"
+				  waitingAreaSquareMeters="60" waitingAreaCapacity="auto"/>
+			<stop station="M" alightingClose="8" boardingOpen="8" boardingClose="20" ropeCoupling="24"
+				  alightingProfile="alight" boardingProfile="board" waitingAreaSquareMeters="60" waitingAreaCapacity="auto"/>
+			<stop station="N" alightingClose="8" alightingProfile="alight"/>
+		</route>
+		<route id="NS" firstDeparture="06:00:00" lastDeparture="20:00:00" headwaySeconds="12">
+			<stop station="N" boardingOpen="0" boardingClose="12" ropeCoupling="16" boardingProfile="board"
+				  waitingAreaSquareMeters="60" waitingAreaCapacity="auto"/>
+			<stop station="M" alightingClose="8" boardingOpen="8" boardingClose="20" ropeCoupling="24"
+				  alightingProfile="alight" boardingProfile="board" waitingAreaSquareMeters="60" waitingAreaCapacity="auto"/>
+			<stop station="S" alightingClose="8" alightingProfile="alight"/>
+		</route>
+	</line>
+</cablecar>
