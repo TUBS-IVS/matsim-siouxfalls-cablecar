@@ -24,10 +24,16 @@ jobs:
           SUBMODULES_TOKEN: ${{ secrets.SUBMODULES_TOKEN }}
         run: |
           [ -n "$SUBMODULES_TOKEN" ] || { echo "::error::The repository secret SUBMODULES_TOKEN is missing; it is needed to check out the private submodules (README, CI)."; exit 1; }
+      # The repository itself with the workflow's own token; only the two private submodules need SUBMODULES_TOKEN,
+      # which has read access to matsim-siouxfalls-2026 and matsim-cablecar only.
       - uses: actions/checkout@v4
-        with:
-          submodules: true
-          token: ${{ secrets.SUBMODULES_TOKEN }}
+      - name: Check out the submodules with SUBMODULES_TOKEN
+        env:
+          SUBMODULES_TOKEN: ${{ secrets.SUBMODULES_TOKEN }}
+        run: |
+          git config --global url."https://x-access-token:${SUBMODULES_TOKEN}@github.com/".insteadOf "https://github.com/"
+          git submodule update --init --recursive
+          git config --global --unset url."https://x-access-token:${SUBMODULES_TOKEN}@github.com/".insteadOf
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -48,10 +54,16 @@ jobs:
           SUBMODULES_TOKEN: ${{ secrets.SUBMODULES_TOKEN }}
         run: |
           [ -n "$SUBMODULES_TOKEN" ] || { echo "::error::The repository secret SUBMODULES_TOKEN is missing; it is needed to check out the private submodules (README, CI)."; exit 1; }
+      # The repository itself with the workflow's own token; only the two private submodules need SUBMODULES_TOKEN,
+      # which has read access to matsim-siouxfalls-2026 and matsim-cablecar only.
       - uses: actions/checkout@v4
-        with:
-          submodules: true
-          token: ${{ secrets.SUBMODULES_TOKEN }}
+      - name: Check out the submodules with SUBMODULES_TOKEN
+        env:
+          SUBMODULES_TOKEN: ${{ secrets.SUBMODULES_TOKEN }}
+        run: |
+          git config --global url."https://x-access-token:${SUBMODULES_TOKEN}@github.com/".insteadOf "https://github.com/"
+          git submodule update --init --recursive
+          git config --global --unset url."https://x-access-token:${SUBMODULES_TOKEN}@github.com/".insteadOf
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
