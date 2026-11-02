@@ -15,8 +15,11 @@ distances and operating hours come from the output_cablecar.xml of the run, the 
 presets expanded (--spec; default <runId>.output_cablecar.xml of the run, else <run>/cablecar.xml, else
 scenarios/cablecar/cablecar.xml, which is logged as a fallback). A line may have any number of routes (the colours
 come from neon.ROUTE_PALETTE). The stop the single-station figures look at, and the minute, come from the analysis
-files (lineinfo.py). Sentences that state results of one particular run are marked "RUN CLAIM" in the code: they
-describe the line of the first run and have to be checked against every new run.
+files (lineinfo.py). No sentence in a figure states a result of one particular run: the numbers and the course of the
+boardings, the iteration at which innovation stops (from the run's output config) and whether cabin, headway and
+times are placeholders or a technology preset (from the spec) are computed. A sentence that states a result of one
+run has to be marked "RUN CLAIM" in the code and checked against every new run; there is none at present (checked
+against the v2 runs cablecar and mdg at iteration 500).
 """
 
 from __future__ import annotations
@@ -661,7 +664,7 @@ def siouxfalls_transfers(run: Run, out: Path):
                     f"How the {len(cc):,} rides of the last iteration reach and leave each station: {share:.0%} of them "
                     "come from a bus or go on to one.\nUpper bar of each station: boarding there; lower bar: alighting "
                     "there.",
-                    "Last iteration of the Sioux Falls example  ·  MATSim's output_legs: the public transport leg "
+                    f"Last iteration of the run {run.dir.label}  ·  MATSim's output_legs: the public transport leg "
                     "before and after each cable car leg of a trip")
     ax = fig.add_axes([0.10, 0.12, 0.76, 0.60])
     neon.style_axes(ax, grid_axis="x")
@@ -1059,9 +1062,9 @@ def ridership_iterations(run: Run, out: Path):
     last = int(run.dir.param("controller", "lastIteration"))
     innovation = int(float(run.dir.param("replanning", "fractionOfIterationsToDisableInnovation")) * last + 1e-9)
     fig = neon.card(10, 4.6, "Riders find the line",
-                    "Cable car boardings per station over the MATSim iterations: agents re-plan routes and modes, "
-                    f"{course}.\nInnovation stops after iteration {innovation}; the last {last - innovation} "
-                    "iterations only select among the plans found so far.", run.footer)
+                    "Cable car boardings per station over the MATSim iterations: agents re-plan routes and modes.\n"
+                    f"All stations {course}.\nInnovation stops after iteration {innovation}; the last "
+                    f"{last - innovation} iterations only select among the plans found so far.", run.footer)
     ax = fig.add_axes([0.07, 0.13, 0.76, 0.63])
     neon.style_axes(ax)
     neon.glow_line(ax, total.index, total.values, WHITE, lw=1.4, glow=5, layers=5, alpha=0.05)
