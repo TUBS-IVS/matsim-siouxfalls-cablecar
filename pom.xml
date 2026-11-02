@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<!-- the coordinate scheme of the matsim-org scenario repositories (org.matsim:matsim-berlin): groupId org.matsim,
+	     artifactId = repository name -->
+	<groupId>org.matsim</groupId>
+	<artifactId>matsim-siouxfalls-cablecar</artifactId>
+	<version>2026.1-SNAPSHOT</version>
+	<name>matsim-siouxfalls-cablecar</name>
+	<description>An urban cable car in the Sioux Falls 2026 MATSim scenario</description>
+
+	<url>https://github.com/TUBS-IVS/matsim-siouxfalls-cablecar</url>
+
+	<licenses>
+		<license>
+			<name>GPL-2.0-or-later</name>
+			<url>https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt</url>
+		</license>
+	</licenses>
+
+	<properties>
+		<matsim.version>2026.0</matsim.version>
+		<!-- the cable car contrib; 2.0.0-SNAPSHOT is built from the submodule external/matsim-cablecar (see README) -->
+		<cablecar.version>2.0.0-SNAPSHOT</cablecar.version>
+		<maven.compiler.release>25</maven.compiler.release>
+		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+	</properties>
+
+	<repositories>
+		<repository>
+			<!-- MATSim is not on Maven Central -->
+			<id>matsim</id>
+			<url>https://repo.matsim.org/repository/matsim</url>
+		</repository>
+		<repository>
+			<!-- GeoTools is not on Maven Central -->
+			<id>osgeo</id>
+			<url>https://repo.osgeo.org/repository/release/</url>
+		</repository>
+		<!-- after the release of matsim-cablecar 2.0.0, add its GitHub Packages repository here (README, "The cable car contrib"):
+		<repository>
+			<id>github</id>
+			<url>https://maven.pkg.github.com/TUBS-IVS/matsim-cablecar</url>
+		</repository>
+		-->
+	</repositories>
+
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>org.matsim</groupId>
+				<artifactId>matsim-all</artifactId>
+				<version>${matsim.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
+
+	<dependencies>
+		<!-- MATSim core; it contains MATSimApplication (org.matsim.application) and SwissRailRaptor -->
+		<dependency>
+			<groupId>org.matsim</groupId>
+			<artifactId>matsim</artifactId>
+			<version>${matsim.version}</version>
+		</dependency>
+		<!-- the cable car: supply, QSim stop handler, analysis, costs and the pt fare (FareModule) -->
+		<dependency>
+			<groupId>org.matsim.contrib</groupId>
+			<artifactId>cablecar</artifactId>
+			<version>${cablecar.version}</version>
+		</dependency>
+		<!-- not added: org.matsim.contrib:vsp. Its PtFareModule is the fare of the base scenario; here the fare comes from the
+		     cable car contrib, and both together would charge every pt trip twice. -->
+
+		<dependency>
+			<groupId>org.junit.jupiter</groupId>
+			<artifactId>junit-jupiter</artifactId>
+			<version>6.0.3</version>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.assertj</groupId>
+			<artifactId>assertj-core</artifactId>
+			<version>3.27.7</version>
+			<scope>test</scope>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<version>3.13.0</version>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<version>3.5.5</version>
+				<configuration>
+					<!-- the DTDs of the input files are read from the MATSim jar, not from matsim.org -->
+					<argLine>--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED -Xmx4g -Djava.awt.headless=true -Dmatsim.preferLocalDtds=true</argLine>
+				</configuration>
+			</plugin>
+		</plugins>
+	</build>
+
+	<profiles>
+		<profile>
+			<!-- ./mvnw -Prunner -DskipTests package: target/matsim-siouxfalls-cablecar-<version>-runner.jar with all dependencies -->
+			<id>runner</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-shade-plugin</artifactId>
+						<version>3.6.0</version>
+						<executions>
+							<execution>
+								<phase>package</phase>
+								<goals>
+									<goal>shade</goal>
+								</goals>
+								<configuration>
+									<shadedArtifactAttached>true</shadedArtifactAttached>
+									<shadedClassifierName>runner</shadedClassifierName>
+									<createDependencyReducedPom>false</createDependencyReducedPom>
+									<filters>
+										<filter>
+											<artifact>*:*</artifact>
+											<excludes>
+												<exclude>META-INF/*.SF</exclude>
+												<exclude>META-INF/*.DSA</exclude>
+												<exclude>META-INF/*.RSA</exclude>
+											</excludes>
+										</filter>
+									</filters>
+									<transformers>
+										<transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+										<transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+											<mainClass>org.matsim.run.RunSiouxFallsCablecar</mainClass>
+										</transformer>
+									</transformers>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
+</project>

@@ -1,0 +1,27 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE config SYSTEM "http://www.matsim.org/files/dtd/config_v2.dtd">
+
+<!-- The cable car part of the config. RunSiouxFallsCablecar reads the base config of Sioux Falls 2026
+     (scenarios/siouxfalls-2026/scenarios/siouxfalls-2026/config.xml, a git submodule), removes its pt fare module
+     ptFare, and then reads this file on top of it. Everything else (inputs, scoring, replanning) comes from the base,
+     so a new base version, e.g. with calibrated mode constants, needs no change here.
+
+     The cable car file is not set here: the runner takes it from its command line option "cablecar"
+     (default scenarios/cablecar/cablecar.xml). -->
+
+<config>
+
+	<module name="cablecar">
+		<!-- analysis files every 10 iterations, and in the first and the last iteration -->
+		<param name="writeAnalysisInterval" value="10" />
+		<!-- The pt fare, in place of the base's ptFare module: 1.50 USD per pt trip, whatever its number of transfers
+		     and whether it rides the cable car, charged at the first boarding as a PersonMoneyEvent with the purpose
+		     "pt fare" (the purpose of the base). cablecarSurcharge adds a price per pt trip with a cable car ride
+		     (purpose "cablecar surcharge"); it is 0 here. The revenue is split by line in cablecar_costs.csv. -->
+		<parameterset type="fare">
+			<param name="fare" value="1.5" />
+			<param name="cablecarSurcharge" value="0.0" />
+		</parameterset>
+	</module>
+
+</config>

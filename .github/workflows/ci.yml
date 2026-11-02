@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# MATSim loads DTDs from matsim.org first; when that site answers with an HTML page the parse fails.
+# The DTDs ship in the MATSim jar, so CI reads them from there.
+env:
+  JAVA_TOOL_OPTIONS: -Dmatsim.preferLocalDtds=true
+
+# The two git submodules are private repositories of TUBS-IVS (scenarios/siouxfalls-2026, external/matsim-cablecar).
+# The GITHUB_TOKEN of a workflow can read this repository only, so the checkout needs the repository secret
+# SUBMODULES_TOKEN: a fine-grained personal access token (or a GitHub App token) of TUBS-IVS with "Contents: read" on
+# matsim-siouxfalls-2026 and matsim-cablecar. See README, "CI".
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check that the secret SUBMODULES_TOKEN exists
+        env:
+          SUBMODULES_TOKEN: ${{ secrets.SUBMODULES_TOKEN }}
+        run: |
+          [ -n "$SUBMODULES_TOKEN" ] || { echo "::error::The repository secret SUBMODULES_TOKEN is missing; it is needed to check out the private submodules (README, CI)."; exit 1; }
+      # The repository itself with the workflow's own token; only the two private submodules need SUBMODULES_TOKEN,
+      # which has read access to matsim-siouxfalls-2026 and matsim-cablecar only.
+      - uses: actions/checkout@v4
+      - name: Check out the submodules with SUBMODULES_TOKEN
+        env:
+          SUBMODULES_TOKEN: ${{ secrets.SUBMODULES_TOKEN }}
+        run: |
+          git config --global url."https://x-access-token:${SUBMODULES_TOKEN}@github.com/".insteadOf "https://github.com/"
+          git submodule update --init --recursive
+          git config --global --unset url."https://x-access-token:${SUBMODULES_TOKEN}@github.com/".insteadOf
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      # the cable car contrib 2.0.0-SNAPSHOT from the submodule, until 2.0.0 is released (README, "The cable car contrib")
+      - run: ./mvnw -B install -DskipTests
+        working-directory: external/matsim-cablecar
+      - run: ./mvnw -B verify
+
+  # Two iterations of a 5 % sample with the reference line: the cable car must have rides, and every pt trip must pay
+  # exactly one fare (the ptFare module of the base is not loaded).
+  siouxfalls-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check that the secret SUBMODULES_TOKEN exists
+        env:
+          SUBMODULES_TOKEN: ${{ secrets.SUBMODULES_TOKEN }}
+        run: |
+          [ -n "$SUBMODULES_TOKEN" ] || { echo "::error::The repository secret SUBMODULES_TOKEN is missing; it is needed to check out the private submodules (README, CI)."; exit 1; }
+      # The repository itself with the workflow's own token; only the two private submodules need SUBMODULES_TOKEN,
+      # which has read access to matsim-siouxfalls-2026 and matsim-cablecar only.
+      - uses: actions/checkout@v4
+      - name: Check out the submodules with SUBMODULES_TOKEN
+        env:
+          SUBMODULES_TOKEN: ${{ secrets.SUBMODULES_TOKEN }}
+        run: |
+          git config --global url."https://x-access-token:${SUBMODULES_TOKEN}@github.com/".insteadOf "https://github.com/"
+          git submodule update --init --recursive
+          git config --global --unset url."https://x-access-token:${SUBMODULES_TOKEN}@github.com/".insteadOf
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: ./mvnw -B install -DskipTests
+        working-directory: external/matsim-cablecar
+      - run: ./mvnw -B -Prunner -DskipTests package
+      - shell: bash  # with pipefail: a failed run fails the step despite the tee
+        run: |
+          java -Xmx6g -jar target/matsim-siouxfalls-cablecar-*-runner.jar run --cablecar scenarios/cablecar/cablecar.xml \
+            --output out --iterations 1 --sample 0.05 --config:controller.writeEventsInterval=1 2>&1 | tee smoke.log
+          grep -q "Sample 0.05: kept" smoke.log || { echo "the sample was not applied: no 'Sample 0.05: kept' line in the log" >&2; exit 1; }
+          grep -q "Removed the module ptFare" smoke.log || { echo "the ptFare module of the base was not removed" >&2; exit 1; }
+      - run: scripts/ci/check-siouxfalls-smoke.sh out
+      - run: python scripts/ci/check_fares.py out
+
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: scripts/figures/requirements.txt
+      - run: pip install -r scripts/figures/requirements.txt
+      - run: python -m pytest scripts -q

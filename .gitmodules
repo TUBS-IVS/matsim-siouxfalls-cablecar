@@ -1,0 +1,6 @@
+[submodule "scenarios/siouxfalls-2026"]
+	path = scenarios/siouxfalls-2026
+	url = https://github.com/TUBS-IVS/matsim-siouxfalls-2026.git
+[submodule "external/matsim-cablecar"]
+	path = external/matsim-cablecar
+	url = https://github.com/TUBS-IVS/matsim-cablecar.git

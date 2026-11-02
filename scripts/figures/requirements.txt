@@ -1,0 +1,8 @@
+matplotlib>=3.8
+numpy>=1.26
+pandas>=2.1
+scipy>=1.11
+pillow>=10.0
+zstandard>=0.22
+# only for the tests of the figure scripts: python -m pytest scripts/figures
+pytest>=8
