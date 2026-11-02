@@ -8,6 +8,10 @@ matsim-berlin: the base comes in unchanged, this repository adds the cable car l
 The first line, `L1`, is a west tangent of three stations over 3.8 km that links bus lines 5, 3 and 2:
 [docs/siouxfalls-cablecar-first-line.md](docs/siouxfalls-cablecar-first-line.md).
 
+Results of the runs (five cabin variants against a base without the cable car):
+[docs/siouxfalls-v2-runs.md](docs/siouxfalls-v2-runs.md). How far a 10 % sample can be trusted:
+[docs/sample-fidelity.md](docs/sample-fidelity.md).
+
 ## Four projects
 
 | Repository | Content |
