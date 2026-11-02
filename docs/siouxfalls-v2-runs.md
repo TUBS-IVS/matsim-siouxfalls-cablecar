@@ -106,19 +106,103 @@ run-to-run noise, not an effect of the cable car. Bus costs hardly move, because
 
 **The unsourced share.** 67.4 to 69.5 % of the cable car cost (87.3 % for the BDG) rests on parameters without a
 source. In the contrib's cost model (`costs.md`, "Unsourced share") a cost component counts as unsourced if any of its
-parameters is unsourced, and the share is the unsourced components over the line's total. For the cable car this
-comes from:
+parameters is unsourced, and the share is the unsourced components over the line's total.
 
-- the capital cost: the split of the all-in capex into structures 60 %, electromechanics 25 % and vehicles and ropes
-  15 % is unsourced in all three shares, and so is the lifetime of vehicles and ropes (15 years); the lifetimes of
-  structures (50 years) and electromechanics (25 years) are derived and sourced;
-- the energy: the auxiliary power of a station (`stationAuxKw`, 15 kW for MDG and 20 kW for the others) is unsourced;
-  the German tables have no auxiliary term.
+How the numbers below were read: the cost file of iteration 500 of each run
+(`ITERS/it.500/<id>.500.cablecar_costs.csv`, row `mode = cablecar`) has one column per component (capital, staff,
+maintenance, insurance, energy, overhead), the total and `unsourcedShare`. The file does not say which components are
+unsourced, so that was found from the numbers: for each variant exactly one set of components adds up to
+`unsourcedShare` times the total (all 64 sets were tried), and it is the set in the tables. The reason for each
+component comes from `costs.md` and from `output_cablecarCosts.xml` of the run (status of each parameter), and was not
+computed.
 
-The BDG share is higher because the capex per km, the masses and the energy values of the bicable gondola are
-interpolated and unsourced, whereas the other technologies have derived values for them, so more components count as
-unsourced. The run output gives only the total share, not one per component; the list above follows the rules of
-`costs.md`, it is not a breakdown from the run.
+Reasons, for the 10-seat run (capital 21,966 + energy 1,287 + overhead 2,922 = 26,175 of 38,805 = 67.5 %):
+
+- capital: the split of the all-in capex into structures 60 %, electromechanics 25 % and vehicles and ropes 15 % is
+  unsourced, and so is the lifetime of vehicles and ropes (15 years); the lifetimes of structures (50 years) and of
+  electromechanics (25 years) are not unsourced. The capex per km itself (USD 50 M for MDG, 70 M for TDG) is derived;
+- energy: the auxiliary power of a station, `stationAuxKw` (unsourced, the German tables have no such term);
+- overhead: 21 % of the direct costs, and the direct costs include the energy and the capital, so overhead inherits
+  their status;
+- staff (`stationStaffOnDuty`, `staffCostPerHour`), maintenance and insurance (shares of the capex per year, both
+  derived) are not unsourced.
+
+The 10-seat and the 6-seat file name no technology, so the cost model costs them as its default technology, MDG
+(`defaultTechnology`): they have MDG's capex, 15 kW of station auxiliaries and the same capital (USD 21,966 per day) as
+the `mdg` run. BDG and TDG use their own blocks with 20 kW.
+
+The BDG is higher (87.3 %) because its capex per km (USD 60 M) is itself unsourced ("interpolation, no US bicable
+data"). Maintenance and insurance are shares of that capex, so they become unsourced too, and only the staff
+(12.7 % of the total) stays sourced. The other four variants have a derived capex per km, which leaves maintenance and
+insurance sourced. The TDG's 69.5 % is the same set as in the 10-seat run, with a larger share of capital.
+
+Components per day and what counts as unsourced (USD per simulated day, iteration 500):
+
+**cablecar (10 seats)** (`cablecar.500.cablecar_costs.csv`, line L1)
+
+| Component | USD per day | Share of the total | Unsourced |
+|---|---:|---:|:---:|
+| capital | 21,966 | 56.6 % | yes |
+| staff | 5,673 | 14.6 % | no |
+| maintenance | 6,324 | 16.3 % | no |
+| insurance | 632 | 1.6 % | no |
+| energy | 1,287 | 3.3 % | yes |
+| overhead | 2,922 | 7.5 % | yes |
+| total | 38,805 | 100.0 % | |
+| unsourced | 26,175 | 67.5 % | file: 67.5 % |
+
+**6seat** (`6seat.500.cablecar_costs.csv`, line L1)
+
+| Component | USD per day | Share of the total | Unsourced |
+|---|---:|---:|:---:|
+| capital | 21,966 | 56.6 % | yes |
+| staff | 5,670 | 14.6 % | no |
+| maintenance | 6,324 | 16.3 % | no |
+| insurance | 632 | 1.6 % | no |
+| energy | 1,266 | 3.3 % | yes |
+| overhead | 2,917 | 7.5 % | yes |
+| total | 38,776 | 100.0 % | |
+| unsourced | 26,149 | 67.4 % | file: 67.4 % |
+
+**mdg (8 seats)** (`mdg.500.cablecar_costs.csv`, line L1)
+
+| Component | USD per day | Share of the total | Unsourced |
+|---|---:|---:|:---:|
+| capital | 21,966 | 56.2 % | yes |
+| staff | 5,671 | 14.5 % | no |
+| maintenance | 6,324 | 16.2 % | no |
+| insurance | 632 | 1.6 % | no |
+| energy | 1,528 | 3.9 % | yes |
+| overhead | 2,973 | 7.6 % | yes |
+| total | 39,094 | 100.0 % | |
+| unsourced | 26,466 | 67.7 % | file: 67.7 % |
+
+**bdg (15 seats)** (`bdg.500.cablecar_costs.csv`, line L1)
+
+| Component | USD per day | Share of the total | Unsourced |
+|---|---:|---:|:---:|
+| capital | 26,359 | 59.1 % | yes |
+| staff | 5,665 | 12.7 % | no |
+| maintenance | 7,589 | 17.0 % | yes |
+| insurance | 759 | 1.7 % | yes |
+| energy | 1,093 | 2.4 % | yes |
+| overhead | 3,172 | 7.1 % | yes |
+| total | 44,636 | 100.0 % | |
+| unsourced | 38,971 | 87.3 % | file: 87.3 % |
+
+**tdg (35 seats)** (`tdg.500.cablecar_costs.csv`, line L1)
+
+| Component | USD per day | Share of the total | Unsourced |
+|---|---:|---:|:---:|
+| capital | 30,752 | 60.9 % | yes |
+| staff | 5,673 | 11.2 % | no |
+| maintenance | 8,853 | 17.5 % | no |
+| insurance | 885 | 1.8 % | no |
+| energy | 876 | 1.7 % | yes |
+| overhead | 3,420 | 6.8 % | yes |
+| total | 50,459 | 100.0 % | |
+| unsourced | 35,048 | 69.5 % | file: 69.5 % |
+
 
 ## Limits
 
