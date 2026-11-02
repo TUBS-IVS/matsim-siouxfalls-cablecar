@@ -38,15 +38,15 @@ AMBER = "#FFB020"  # alighting
 VIOLET = "#9B7BFF"
 WHITE = "#FFFFFF"
 
-ROUTE_PALETTE = (CYAN, MAGENTA)
-COLOUR_NAMES = {CYAN: "cyan", MAGENTA: "magenta"}
+LIME, ORANGE, SKY = "#C0EE22", "#F16C07", "#5FD4FF"
+ROUTE_PALETTE = (CYAN, MAGENTA, LIME, ORANGE, SKY, VIOLET)
+COLOUR_NAMES = {CYAN: "cyan", MAGENTA: "magenta", LIME: "lime", ORANGE: "orange", SKY: "sky blue", VIOLET: "violet"}
 
 
 def route_colours(routes) -> dict:
-    """The colour of every route id, in file order: the first route cyan, the second magenta."""
-    if len(routes) > len(ROUTE_PALETTE):
-        raise ValueError(f"{len(ROUTE_PALETTE)} route colours for {len(routes)} routes")
-    return dict(zip(routes, ROUTE_PALETTE))
+    """The colour of every route id, in file order: the first route cyan, the second magenta, then lime, orange, sky blue
+    and violet. Beyond six routes the palette starts again (two routes then share a colour)."""
+    return {route: ROUTE_PALETTE[k % len(ROUTE_PALETTE)] for k, route in enumerate(routes)}
 
 
 LOS_COLOURS = {

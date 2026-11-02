@@ -291,26 +291,37 @@ def read_visits(path: Path) -> pd.DataFrame:
 # The files of a run
 # ---------------------------------------------------------------------------------------------------------------
 
-def cablecar_events(run: Path | RunDir, iteration: int) -> pd.DataFrame:
+def cablecar_events(run: Path | RunDir, iteration: int, cache_dir: Path | None = None) -> pd.DataFrame:
     """The cable car events of one iteration (service, visit closed, cabin arrivals and departures, queue entries).
 
-    The first call scans the events file and caches the result next to it as N.cablecar_events_cache.csv.gz.
+    The first call scans the events file and caches the result as N.cablecar_events_cache.csv.gz, next to the events
+    file or, with cache_dir, there (a run directory that must not be written to). Every call returns the frame read
+    back from the cache, so the columns have the same types the first time and later. An events file that is cut short
+    (a run that is still writing, or was killed) is a RunError, not fewer events: its last line has to be </events>.
     """
     run = as_run(run)
     cache = run.file(iteration, "cablecar_events_cache.csv.gz")
+    if cache_dir is not None:
+        cache = Path(cache_dir) / cache.name
     if cache.exists():
         return pd.read_csv(cache)
-    rows = []
-    with _open_text(events_file(run, iteration)) as lines:
-        for line in lines:
-            if "cc_" not in line or not any(t in line for t in _EVENT_TYPES):
-                continue
-            attrs = dict(_ATTR.findall(line))
-            if attrs.get("type") not in _EVENT_TYPES:
-                continue
-            if attrs["type"] == "waitingForPt" and not attrs.get("atStop", "").startswith("cc_"):
-                continue
-            rows.append(attrs)
+    path = events_file(run, iteration)
+    rows, closed = [], False
+    for raw in _lines(path):
+        if raw.startswith(b"</events>"):
+            closed = True
+        if b"cc_" not in raw or not any(t.encode() in raw for t in _EVENT_TYPES):
+            continue
+        attrs = dict(_ATTR.findall(raw.decode("utf-8")))
+        if attrs.get("type") not in _EVENT_TYPES:
+            continue
+        if attrs["type"] == "waitingForPt" and not attrs.get("atStop", "").startswith("cc_"):
+            continue
+        rows.append(attrs)
+    if not closed:
+        raise RunError(f"{path} is truncated or damaged: it does not end with </events>")
+    if not rows:
+        raise RunError(f"{path} has no cable car events")
     events = pd.DataFrame(rows)
     events["time"] = events["time"].astype(float)
     if "facility" in events:
@@ -322,7 +333,7 @@ def cablecar_events(run: Path | RunDir, iteration: int) -> pd.DataFrame:
             if c in events]
     events = events[keep]
     events.to_csv(cache, index=False)
-    return events
+    return pd.read_csv(cache)
 
 
 def stations_csv(run: Path | RunDir, iteration: int, columns=None) -> pd.DataFrame:
@@ -364,7 +375,7 @@ def parse_time(text: str) -> float:
 def cablecar_spec(path: Path) -> dict:
     """Stations, sections, routes and cabin types of a cablecar.xml (only what the figures need).
 
-    `lines` lists the lines in file order, each with its cabin type and the ids of its sections and routes (routes in
+    `lines` lists the lines in file order, each with its cabin type, its technology (None without) and the ids of its sections and routes (routes in
     file order). `sections` and `routes` hold those of all lines by id; a route has its `line`, `headway`, `first` and
     `last` departure in seconds and its `stops` (the attributes of every <stop>, in stop order).
     """
@@ -385,8 +396,8 @@ def cablecar_spec(path: Path) -> dict:
                                            last=parse_time(route.get("lastDeparture")),
                                            stops=[dict(s.attrib) for s in route.iter("stop")])
             line_routes.append(route.get("id"))
-        lines.append(dict(id=line.get("id"), cabinType=line.get("cabinType"), sections=line_sections,
-                          routes=line_routes))
+        lines.append(dict(id=line.get("id"), cabinType=line.get("cabinType"), technology=line.get("technology"),
+                          sections=line_sections, routes=line_routes))
     capacity = {c.get("id"): int(c.get("capacity")) for c in root.iter("cabinType")}
     return dict(stations=stations, sections=sections, routes=routes, lines=lines, capacity=capacity)
 

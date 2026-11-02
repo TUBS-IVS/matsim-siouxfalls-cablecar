@@ -456,3 +456,60 @@ def test_seeds_are_shown_once_if_they_agree_and_all_if_not():
     assert runio.seed_text(["4711", "4711"], " and ") == "4711"
     assert runio.seed_text(["1", "4711"], " and ") == "1 and 4711"
     assert runio.seed_text(["1", "4711", "1", "2"], ", ") == "1, 4711, 2"  # each once, in the order given
+
+
+# --- cablecar_events: one typed frame, a cache dir, a guard against cut files ---------------------------------------
+
+def events_with_arrival():
+    return events_text(VISITS) + ('\t<event time="1.0" type="VehicleArrivesAtFacility" vehicle="cc_SN_0" '
+                                  'facility="cc_SN_S" delay="0.0"  />\n')
+
+
+def test_the_events_frame_has_the_same_types_on_the_first_call_and_on_the_second(tmp_path):
+    put(tmp_path, 3, "events.xml.gz", events_with_arrival())
+    first = runio.cablecar_events(tmp_path, 3)
+    second = runio.cablecar_events(tmp_path, 3)
+    assert (tmp_path / "ITERS" / "it.3" / "3.cablecar_events_cache.csv.gz").exists()
+    assert first.dtypes.astype(str).to_dict() == second.dtypes.astype(str).to_dict()
+    assert first.time.dtype == "float64"
+    assert first.occupancy.dtype == "float64"  # a number, not text (float because the arrival has none)
+    assert first.equals(second)
+
+
+def test_the_events_cache_can_go_to_another_directory_and_the_run_is_not_written(tmp_path):
+    run, cache = tmp_path / "run", tmp_path / "cache"
+    cache.mkdir()
+    path = put(run, 3, "events.xml.gz", events_with_arrival())
+    runio.cablecar_events(run, 3, cache)
+    assert (cache / "3.cablecar_events_cache.csv.gz").exists()
+    assert not (path.parent / "3.cablecar_events_cache.csv.gz").exists()
+    assert len(runio.cablecar_events(run, 3, cache)) == 5  # four visits and the arrival
+
+
+@pytest.mark.parametrize("suffix", ["xml", "xml.gz", "xml.zst"])
+def test_cut_events_are_an_error_not_fewer_rows(tmp_path, suffix):
+    data = events_text(VISITS * 20).encode("utf-8")
+    if suffix.endswith("gz"):
+        data = gzip.compress(data)
+    elif suffix.endswith("zst"):
+        zstandard = pytest.importorskip("zstandard")
+        data = zstandard.ZstdCompressor().compress(data)
+    directory = tmp_path / "ITERS" / "it.3"
+    directory.mkdir(parents=True)
+    (directory / f"3.events.{suffix}").write_bytes(data[:len(data) * 2 // 3])
+    with pytest.raises(RunError, match="truncated or damaged"):
+        runio.cablecar_events(tmp_path, 3)
+    assert not (directory / "3.cablecar_events_cache.csv.gz").exists()  # no cache of the cut file
+
+
+def test_events_without_the_closing_tag_are_an_error(tmp_path):
+    put(tmp_path, 3, "events.xml.gz", events_text(VISITS, closed=False))
+    with pytest.raises(RunError, match="does not end with </events>"):
+        runio.cablecar_events(tmp_path, 3)
+
+
+def test_the_spec_names_the_technology_of_a_line(tmp_path):
+    path = tmp_path / "output_cablecar.xml"
+    path.write_text('<cablecar><cabinType id="MDG" capacity="8"/><station id="A" name="a" x="0" y="0"/>'
+                    '<line id="L1" cabinType="MDG" technology="MDG"></line></cablecar>', encoding="utf-8")
+    assert runio.cablecar_spec(path)["lines"][0]["technology"] == "MDG"

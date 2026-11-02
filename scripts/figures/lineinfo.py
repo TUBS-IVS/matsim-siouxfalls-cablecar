@@ -1,4 +1,7 @@
-"""The cable car line the figures draw, derived from cablecar.xml and the analysis files of one iteration.
+"""The cable car line the figures draw, derived from the run's output_cablecar.xml and the analysis files of one iteration.
+
+output_cablecar.xml is the specification of the run with the technology presets expanded, so it has the v1 attributes
+(headwaySeconds, travelTimeSeconds, boardingOpen, ...) whichever file the run was started with.
 
 Nothing here names a station, a route or a cabin. The spec gives the routes (in file order), the stations along them,
 the sections, the windows and the operating hours; the stations CSV and the per-minute queue file give the strongest
@@ -45,7 +48,8 @@ class Focus:
 
 
 class Line:
-    """The first line of a spec: its routes in file order, the stations along the first route, its boarding stops."""
+    """The first line of a spec: its routes in file order (any number), the stations along the first route, its boarding
+    stops (the stops with a boardingOpen, the definition of samples.py)."""
 
     def __init__(self, spec: dict):
         if not spec["lines"]:
@@ -54,9 +58,8 @@ class Line:
         self.info = spec["lines"][0]
         self.id = self.info["id"]
         self.routes = list(self.info["routes"])
-        if len(self.routes) != 2:
-            raise SpecError(f"the figures draw a line with two routes, one per direction, but line {self.id} has "
-                            f"{len(self.routes)}: {', '.join(self.routes) or 'none'}")
+        if not self.routes:
+            raise SpecError(f"line {self.id} has no <route>")
         for route in self.routes:
             if len(self.route_stations(route)) < 2:
                 raise SpecError(f"route {route} needs at least two stops")
@@ -70,8 +73,11 @@ class Line:
         for station in self.stations:
             if station not in spec["stations"]:
                 raise SpecError(f"route {self.routes[0]} stops at {station}, which the spec does not define")
-        # a stop boards unless it is the last of its route
-        self.boarding = [(station, route) for route in self.routes for station in self.route_stations(route)[:-1]]
+        # a stop boards if it has a boardingOpen, as in samples.facilities
+        self.boarding = [(stop["station"], route) for route in self.routes
+                         for stop in spec["routes"][route]["stops"] if "boardingOpen" in stop]
+        if not self.boarding:
+            raise SpecError(f"no stop of line {self.id} boards (a <stop> with boardingOpen)")
         # metres along the first route, and its length
         self.positions = {self.stations[0]: 0.0}
         for a, b, section in self.sections():
@@ -126,7 +132,7 @@ class Line:
         """
         for route in self.routes:
             stations = self.route_stations(route)
-            if a in stations[:-1] and b in stations and stations.index(a) < stations.index(b):
+            if (a, route) in self.boarding and b in stations and stations.index(a) < stations.index(b):
                 break
         else:
             raise SpecError(f"no route of line {self.id} runs from {a} to {b}")

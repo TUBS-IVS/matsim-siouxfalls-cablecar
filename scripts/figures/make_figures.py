@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
 """Generate the documentation figures of the Sioux Falls cable car from a run.
 
-    python scripts/figures/make_figures.py --run output/siouxfalls-example --iteration 100
+    python -I scripts/figures/make_figures.py --run output/siouxfalls-example [--iteration 500]
 
-writes the PNGs to docs/img/. The run needs the events and the analysis files of that iteration; the Sioux Falls
+writes the PNGs to docs/img/. The run needs the events and the analysis files of that iteration (default: the last
+iteration that has the analysis files); its files may carry a run id (<runId>.output_config.xml, the readers find it
+from the output config). The run directory is only read from, unless --cache says where the events cache goes (default:
+next to the events file). The Sioux Falls
 inputs come from the base scenario, scenarios/siouxfalls-2026/scenarios/siouxfalls-2026 (--scenario). --only NAME draws a
 single figure.
 
 The line is not written down in the code. Stations, routes (the first one cyan, the second magenta), boarding stops,
-distances and operating hours come from the cablecar.xml of the run (--spec; default <run>/cablecar.xml if it exists,
-else scenarios/cablecar/cablecar.xml). The stop the single-station figures look at, and the minute, come from the analysis
+distances and operating hours come from the output_cablecar.xml of the run, the specification with the technology
+presets expanded (--spec; default <runId>.output_cablecar.xml of the run, else <run>/cablecar.xml, else
+scenarios/cablecar/cablecar.xml, which is logged as a fallback). A line may have any number of routes (the colours
+come from neon.ROUTE_PALETTE). The stop the single-station figures look at, and the minute, come from the analysis
 files (lineinfo.py). Sentences that state results of one particular run are marked "RUN CLAIM" in the code: they
 describe the line of the first run and have to be checked against every new run.
 """
@@ -22,18 +27,23 @@ import sys
 from functools import cached_property
 from pathlib import Path
 
-import numpy as np
-import pandas as pd
-from matplotlib.collections import LineCollection
-from matplotlib.patches import FancyArrowPatch, Rectangle
+# python -I leaves the directory of the script off sys.path; neon, runio and lineinfo live next to it
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
 
-import lineinfo
-import neon
-import pttimes
-import runio
-from lineinfo import number_word
-from neon import (AMBER, AXIS, BG, CYAN, GRID, LOS_COLOURS, LOS_GRADES, MAGENTA, MUTED, TEXT, TEXT2, VIOLET, WHITE,
-                  los_bar)
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+from matplotlib.collections import LineCollection  # noqa: E402
+from matplotlib.patches import FancyArrowPatch, Rectangle  # noqa: E402
+
+import lineinfo  # noqa: E402
+import neon  # noqa: E402
+import pttimes  # noqa: E402
+import runio  # noqa: E402
+from lineinfo import number_word  # noqa: E402
+from neon import (AMBER, AXIS, BG, CYAN, GRID, LOS_COLOURS, LOS_GRADES, MAGENTA, MUTED, TEXT, TEXT2, VIOLET,  # noqa: E402
+                  WHITE, los_bar)
 
 REPO = Path(__file__).resolve().parents[2]
 # the inputs of the base scenario (git submodule) and the cable car files of this repository
@@ -59,16 +69,20 @@ def hhmmss(seconds: float) -> str:
     return f"{seconds // 3600:02d}:{seconds % 3600 // 60:02d}:{seconds % 60:02d}"
 
 
-def choose_spec(run: Path, scenario: Path, given: Path | None) -> Path:
-    """The cablecar.xml to draw: --spec, else the copy in the run directory, else the one in the directory scenario (a
-    fallback; main passes scenarios/cablecar)."""
+def choose_spec(run: runio.RunDir | Path, scenario: Path, given: Path | None) -> Path:
+    """The cablecar.xml to draw: --spec, else the run's expanded output_cablecar.xml, else a copy cablecar.xml in the
+    run directory, else the one in the directory scenario (a fallback; main passes scenarios/cablecar)."""
+    run = runio.as_run(run)
     if given is not None:
         path, source = given, "--spec"
-    elif (run / "cablecar.xml").exists():
-        path, source = run / "cablecar.xml", "copy in the run directory; scenario fallback used 0 of 1 times"
+    elif run.root_file("output_cablecar.xml").exists():
+        path, source = run.root_file("output_cablecar.xml"), "output_cablecar.xml of the run; scenario fallback used 0 of 1 times"
+    elif (run.path / "cablecar.xml").exists():
+        path, source = run.path / "cablecar.xml", "copy in the run directory; scenario fallback used 0 of 1 times"
     else:
         path = scenario / "cablecar.xml"
-        source = (f"FALLBACK, scenario fallback used 1 of 1 times: {run} has no cablecar.xml, so this is the spec of "
+        source = (f"FALLBACK, scenario fallback used 1 of 1 times: {run.path} has neither "
+                  f"{run.root_file('output_cablecar.xml').name} nor cablecar.xml, so this is the spec of "
                   f"the scenario, which may have changed since the run")
     if not path.exists():
         raise SystemExit(f"error: the spec {path} does not exist")
@@ -79,14 +93,27 @@ def choose_spec(run: Path, scenario: Path, given: Path | None) -> Path:
 class Run:
     """Lazy access to one iteration of a run, to the scenario inputs and to the line the spec describes."""
 
-    def __init__(self, run: Path, iteration: int, scenario: Path, spec: Path):
-        self.dir, self.it, self.scenario, self.spec_path = run, iteration, scenario, spec
-        self.footer = (f"Sioux Falls example run, iteration {iteration}  ·  cabin, headway and service times are "
-                       f"placeholders  ·  matsim-cablecar")
+    def __init__(self, run: runio.RunDir | Path, iteration: int, scenario: Path, spec: Path, cache: Path | None = None):
+        self.dir, self.it, self.scenario, self.spec_path = runio.as_run(run), iteration, scenario, spec
+        self.cache = cache  # where the caches go; None: into the run directory
+
+    @cached_property
+    def footer(self) -> str:
+        """The line under every figure: the run, the iteration, and whether cabin, headway and service times are the
+        placeholders of the grid example (a line without a technology preset) or those of a preset."""
+        technology = self.spec["lines"][0].get("technology") if self.spec["lines"] else None
+        what = (f"technology {technology}: cabin, headway and times of its preset" if technology else
+                "cabin, headway and service times are placeholders")
+        return f"Sioux Falls run {self.dir.label}, iteration {self.it}  ·  {what}  ·  matsim-cablecar"
+
+    @property
+    def cache_dir(self) -> Path:
+        """Where the caches of the figures go: --cache, else the run directory."""
+        return self.cache or self.dir.path
 
     @cached_property
     def events(self) -> pd.DataFrame:
-        return runio.cablecar_events(self.dir, self.it)
+        return runio.cablecar_events(self.dir, self.it, self.cache)
 
     @cached_property
     def los(self) -> runio.AnalysisSettings:
@@ -349,7 +376,7 @@ def siouxfalls_line(run: Run, out: Path):
     from scipy.ndimage import gaussian_filter
     _, ends = runio.network(run.scenario / "network.xml.gz")
     routes, stops = runio.bus_routes(run.scenario / "transitSchedule.xml.gz", ends)
-    acts = runio.activity_coordinates(run.scenario / "population.xml.gz", run.dir)
+    acts = runio.activity_coordinates(run.scenario / "population.xml.gz", run.cache_dir)
     line = run.line
     st = run.spec["stations"]
     order = line.stations
@@ -463,7 +490,7 @@ def siouxfalls_why_here(run: Run, out: Path):
     from scipy.ndimage import gaussian_filter
     _, ends = runio.network(run.scenario / "network.xml.gz")
     bus = runio.bus_line_routes(run.scenario / "transitSchedule.xml.gz", ends)
-    acts = runio.activity_coordinates(run.scenario / "population.xml.gz", run.dir)
+    acts = runio.activity_coordinates(run.scenario / "population.xml.gz", run.cache_dir)
     line, schedule, colours = run.line, run.schedule, run.bus_colours
     st = run.spec["stations"]
     path = [(st[s]["x"], st[s]["y"]) for s in line.stations]
@@ -681,9 +708,8 @@ def space_time(run: Run, out: Path):
     closed = run.events[run.events.type == "cablecarStopVisitClosed"]
     occ = {(v, s): float(o) for v, s, o in zip(closed.vehicle, closed.stop, closed.occupancy)}
     capacity = line.capacity
-    queue_route = focus.route  # the cabins of the queue shown below ...
-    other_route = next(r for r in line.routes if r != queue_route)  # ... and the others
     names = {r: neon.COLOUR_NAMES[run.colours[r]] for r in line.routes}
+    cabins = join_words([f"{line.arrow(r)} cabins {names[r]}" for r in line.routes])
     # the fullest departures in the window: mean occupancy of the cabins leaving each boarding stop
     stop_of = {facility: key for key, facility in run.facilities.items()}
     window = closed[(closed.time >= lo) & (closed.time <= hi) & closed.stop.isin(stop_of)]
@@ -691,8 +717,7 @@ def space_time(run: Run, out: Path):
     f_station, f_route = stop_of[fullest.idxmax()]
     fig = neon.card(10, 6.2, "Every cabin, every second",
                     f"Space-time diagram, {hhmm(lo)}–{hhmm(hi)}: each line is one cabin, brighter and thicker the fuller "
-                    f"it is; {line.arrow(queue_route)} cabins {names[queue_route]}, {line.arrow(other_route)} cabins "
-                    f"{names[other_route]}.\nThe fullest cabins leave {f_station} toward {line.destination(f_route)}, "
+                    f"it is; {cabins}.\nThe fullest cabins leave {f_station} toward {line.destination(f_route)}, "
                     f"with {fullest.max():.1f} people on average. Below: people waiting at {focus.station} "
                     f"({line.arrow(focus.route)}).", run.footer)
     ax = fig.add_axes([0.09, 0.33, 0.885, 0.47])
@@ -1026,11 +1051,17 @@ def ridership_iterations(run: Run, out: Path):
         frames.append(s)
     data = pd.concat(frames)
     total = data.groupby("iteration").boardings.sum()
+    # What the run says, not what an earlier run said: the course of the total, and the iteration at which innovation
+    # stops (fractionOfIterationsToDisableInnovation of lastIteration, from the run's output config).
+    peak = int(total.idxmax())
+    course = (f"from {total.iloc[0]:,} in iteration {its[0]} to a maximum of {total.max():,} in iteration {peak} and "
+              f"{total.iloc[-1]:,} in iteration {its[-1]}")
+    last = int(run.dir.param("controller", "lastIteration"))
+    innovation = int(float(run.dir.param("replanning", "fractionOfIterationsToDisableInnovation")) * last + 1e-9)
     fig = neon.card(10, 4.6, "Riders find the line",
-                    # RUN CLAIM: "more of them take the line" and "Innovation stops after iteration 90" (the config)
-                    "Cable car boardings per station over the MATSim iterations: agents re-plan routes and modes, and "
-                    "more of them take the line.\nInnovation stops after iteration 90; the last ten iterations only "
-                    "select among the plans found so far.", run.footer)
+                    "Cable car boardings per station over the MATSim iterations: agents re-plan routes and modes, "
+                    f"{course}.\nInnovation stops after iteration {innovation}; the last {last - innovation} "
+                    "iterations only select among the plans found so far.", run.footer)
     ax = fig.add_axes([0.07, 0.13, 0.76, 0.63])
     neon.style_axes(ax)
     neon.glow_line(ax, total.index, total.values, WHITE, lw=1.4, glow=5, layers=5, alpha=0.05)
@@ -1054,7 +1085,7 @@ def ridership_iterations(run: Run, out: Path):
         ax.text(x_end + 4.2, ly, text, color=colour, fontsize=7.8, va="center", clip_on=False)
     ax.set_xlim(-2, its[-1] + 2)
     ax.set_ylim(0, ymax)
-    ax.set_xticks(its)
+    ax.set_xticks(its if len(its) <= 12 else [i for i in its if i % 50 == 0] or its[:1])
     ax.set_xlabel("iteration", fontsize=8, color=MUTED)
     ax.set_ylabel("boardings per day", fontsize=8)
     neon.save(fig, out / "ridership-iterations.png")
@@ -1205,22 +1236,30 @@ def los_scales(run: Run, out: Path):
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--run", type=Path, default=REPO / "output" / "siouxfalls-example")
-    parser.add_argument("--iteration", type=int, default=100)
+    parser.add_argument("--iteration", type=int, help="default: the last iteration of the run with analysis files")
+    parser.add_argument("--cache", type=Path, help="directory for the caches (events, activity coordinates); default: "
+                        "the run directory")
     parser.add_argument("--scenario", type=Path, default=SCENARIO, help="the inputs of the base scenario")
-    parser.add_argument("--spec", type=Path, help="the cablecar.xml of the run (default: <run>/cablecar.xml if it "
-                        "exists, else scenarios/cablecar/cablecar.xml)")
+    parser.add_argument("--spec", type=Path, help="the cablecar.xml of the run (default: its output_cablecar.xml, else "
+                        "<run>/cablecar.xml, else scenarios/cablecar/cablecar.xml)")
     parser.add_argument("--out", type=Path, default=REPO / "docs" / "img")
     parser.add_argument("--only", action="append", choices=sorted(FIGURES))
     args = parser.parse_args()
     sys.stdout.reconfigure(errors="replace")  # the log lines name ids from the spec; a console must not stop on them
     neon.setup()
     args.out.mkdir(parents=True, exist_ok=True)
-    run = Run(args.run, args.iteration, args.scenario, choose_spec(args.run, CABLECAR, args.spec))
     try:
+        located = runio.locate_run(args.run)
+        iteration = runio.choose_iteration([located], args.iteration)
+        print(f"run: {located.path} (id {located.label}), iteration {iteration}"
+              + ("" if args.iteration is not None else " (the last with analysis files)"))
+        if args.cache:
+            args.cache.mkdir(parents=True, exist_ok=True)
+        run = Run(located, iteration, args.scenario, choose_spec(located, CABLECAR, args.spec), args.cache)
         for name in args.only or FIGURES:
             print("drawing", name)
             FIGURES[name](run, args.out)
-    except lineinfo.SpecError as e:
+    except (lineinfo.SpecError, runio.RunError) as e:
         raise SystemExit(f"error: {e}") from None
 
 
