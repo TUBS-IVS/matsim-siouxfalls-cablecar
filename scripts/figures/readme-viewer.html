@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sioux Falls · L1 map</title>
+<style>
+  body { margin: 0; background: #f5f8fa; color: #122436; font: 1rem/1.5 system-ui, sans-serif; }
+  main { max-width: 56rem; margin: auto; padding: 1.25rem; }
+  h1 { margin: 0 0 1rem; font-size: clamp(1.5rem, 4vw, 2.3rem); }
+  fieldset { border: 1px solid #a9bac7; border-radius: .4rem; display: flex; gap: .5rem 1.5rem; flex-wrap: wrap; }
+  label { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.5rem; cursor: pointer; }
+  input { accent-color: #087e96; }
+  input:focus-visible { outline: 2px solid #087e96; outline-offset: 3px; }
+  svg { display: block; width: 100%; height: auto; margin-block: 1rem; }
+  table { border-collapse: collapse; width: 100%; text-align: left; }
+  th, td { border-bottom: 1px solid #c4d2dc; padding: .65rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Explore the L1 bus connections</h1>
+  <fieldset>
+    <legend>Visible bus lines</legend>
+    <!-- controls -->
+  </fieldset>
+  <!-- map -->
+  <h2>Stops near each L1 station</h2>
+  <p>Straight-line distances from the station to stops served by its connecting bus line.</p>
+  <table>
+    <thead><tr><th scope="col">L1 station</th><th scope="col">Bus line</th><th scope="col">MATSim stop (distance)</th></tr></thead>
+    <tbody><!-- stops --></tbody>
+  </table>
+</main>
+<script>
+  for (const checkbox of document.querySelectorAll('input[type="checkbox"]')) {
+    const route = document.getElementById('bus-' + checkbox.value);
+    const update = () => { route.style.display = checkbox.checked ? '' : 'none'; };
+    checkbox.addEventListener('change', update);
+    update();
+  }
+</script>
+</body>
+</html>

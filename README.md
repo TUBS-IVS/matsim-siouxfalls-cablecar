@@ -1,16 +1,43 @@
 # Sioux Falls 2026 with an urban cable car
 
-A MATSim scenario project: an urban aerial cable car (gondola lift) in Sioux Falls, South Dakota (USA). It runs the
-Sioux Falls 2026 base scenario (calibration in progress) [matsim-siouxfalls-2026](https://github.com/TUBS-IVS/matsim-siouxfalls-2026) with the cable
-car contrib [matsim-cablecar](https://github.com/TUBS-IVS/matsim-cablecar), in the way scenario projects build on
-matsim-berlin: the base comes in unchanged, this repository adds the cable car lines, the runner and the analysis.
+L1 is a proposed 3.8 km urban gondola in Sioux Falls, South Dakota. It links bus line 5 at South, line 3 at
+Middle and line 2 at North. This repository adds the line, its MATSim runner and the study analysis to the
+[matsim-siouxfalls-2026](https://github.com/TUBS-IVS/matsim-siouxfalls-2026) base scenario using
+[matsim-cablecar](https://github.com/TUBS-IVS/matsim-cablecar).
 
-The first line, `L1`, is a west tangent of three stations over 3.8 km that links bus lines 5, 3 and 2:
-[docs/siouxfalls-cablecar-first-line.md](docs/siouxfalls-cablecar-first-line.md).
+[Explore the map locally](#explore-the-map-locally) · [First-line study](docs/siouxfalls-cablecar-first-line.md) ·
+[All five variants](docs/siouxfalls-v2-runs.md) · [Sample fidelity](docs/sample-fidelity.md) · [Run it](#run-it)
 
-Results of the runs (five cabin variants against a base without the cable car):
-[docs/siouxfalls-v2-runs.md](docs/siouxfalls-v2-runs.md). How far a 10 % sample can be trusted:
-[docs/sample-fidelity.md](docs/sample-fidelity.md).
+## The route and its bus connections
+
+![Map of L1 on the west side of Sioux Falls. North connects to bus 2, Middle to bus 3 and South to bus 5.](docs/img/readme-l1-map.png)
+
+The map follows the MATSim road links used by buses in both directions in the pinned v2026.2 schedule.
+The L1 station coordinates and alignment come from [the cable car input](scenarios/cablecar/cablecar.xml).
+The road network and timetable come from the [shared base revision](#the-base-scenario).
+Road network data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+
+## Comparing Sioux Falls with and without L1
+
+![Historical comparison. Public transport gained 0.38 percentage points, car lost 0.18 and walk lost 0.20. L1 recorded 2,288 rides per simulated day, 85.6% with a public transport transfer.](docs/img/readme-l1-comparison.png)
+
+In the archived study, PT rose from 26.10% to 26.48% of trips when the 10-seat L1 variant was added.
+Both runs used full demand, seed 4711 and the same warm-start plans. The figures are from iteration 500
+on the earlier study inputs. Changes in percentage points are calculated before rounding.
+See [the v2 results and run provenance](docs/siouxfalls-v2-runs.md#what-was-run-and-why)
+for the scenario revision and the other four cabin variants.
+
+### Explore the map locally
+
+From the root of a [clone with submodules](#get-it), generate and open the standalone map:
+
+```sh
+python -m pip install -r scripts/figures/requirements.txt
+python scripts/figures/readme_figures.py --viewer output/l1-map.html
+```
+
+Open `output/l1-map.html` in your browser. Switch bus lines 2, 3 and 5 on or off and look up the stop IDs and
+straight-line distances from each station. The generated page can be moved or opened offline.
 
 ## Four projects
 
@@ -84,9 +111,6 @@ on a `--config:` override or `--yaml` value that an option sets afterwards (`con
 `controller.outputDirectory`, `controller.runId` with `--runId`, `cablecar.cablecarFile`), and on a config file that
 sets `cablecar.cablecarFile`. The log lists the mode constants and the fare of the run (`Mode constants of the run`).
 
-Note: the base submodule `scenarios/siouxfalls-2026` is pinned to a commit of the base's branch `feat/initial`. Before this PR is merged,
-it is re-pinned to the merge commit (or a tag) of the base's `main`.
-
 ### The comparison base
 
 The results compare each cable car variant with the same scenario without a cable car. That base is made with
@@ -115,9 +139,8 @@ e.g. `--config:controller.writeEventsInterval=1` for a short run):
 
 ## The base scenario
 
-`scenarios/siouxfalls-2026` is a git submodule of `matsim-siouxfalls-2026`, pinned to one commit. For now it is the
-head of its branch `feat/initial` (its pull request #1 is open); from its first release on it will be a release tag.
-To move to another version:
+`scenarios/siouxfalls-2026` is a git submodule of `matsim-siouxfalls-2026`, pinned to the shared `v2026.2` revision
+(`0badf159c7f749d7cb7e4c8c930585dc52abc50c`). To move to another version:
 
     cd scenarios/siouxfalls-2026 && git fetch --tags && git checkout <tag or commit> && cd ../..
     git add scenarios/siouxfalls-2026 && git commit -m "Base scenario <tag>"
@@ -145,6 +168,15 @@ After the release of 2.0.0 (GitHub Packages of TUBS-IVS/matsim-cablecar):
     python scripts/figures/make_figures.py --run output/run1 --iteration 100     # the PNGs of docs/img
     python -I scripts/figures/v2runs.py --base <base run> <variant run> ...      # tables of the variant runs; the base: a --no-cablecar run
     python -I scripts/figures/samples.py <100 % run> <10 % run> docs/img/        # sample fidelity
+
+To rebuild the README figures, point the generator at the archived v2 run directories:
+
+```sh
+python scripts/figures/readme_figures.py --out docs/img --base "path/to/output/v2/base" --l1 "path/to/output/v2/cablecar"
+```
+
+Use the local paths to the two archived study runs. The map can also be rebuilt with
+`--out docs/img` alone. The comparison reads the same run files as `v2runs.py`.
 
 Each script describes its inputs at the top.
 
