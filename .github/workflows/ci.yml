@@ -39,7 +39,7 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      # the cable car contrib 2.0.0-SNAPSHOT from the submodule, until 2.0.0 is released (README, "The cable car contrib")
+      # Build the tagged cable car contrib from the pinned submodule.
       - run: ./mvnw -B install -DskipTests
         working-directory: external/matsim-cablecar
       - run: ./mvnw -B verify

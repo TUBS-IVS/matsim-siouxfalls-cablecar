@@ -8,7 +8,7 @@
 	     artifactId = repository name -->
 	<groupId>org.matsim</groupId>
 	<artifactId>matsim-siouxfalls-cablecar</artifactId>
-	<version>2026.1-SNAPSHOT</version>
+	<version>2026.3</version>
 	<name>matsim-siouxfalls-cablecar</name>
 	<description>An urban cable car in the Sioux Falls 2026 MATSim scenario</description>
 
@@ -23,8 +23,8 @@
 
 	<properties>
 		<matsim.version>2026.0</matsim.version>
-		<!-- the cable car contrib; 2.0.0-SNAPSHOT is built from the submodule external/matsim-cablecar (see README) -->
-		<cablecar.version>2.0.0-SNAPSHOT</cablecar.version>
+		<!-- the cable car contrib; 2.0.0 is built from the submodule external/matsim-cablecar (see README) -->
+		<cablecar.version>2.0.0</cablecar.version>
 		<maven.compiler.release>25</maven.compiler.release>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 	</properties>
@@ -40,12 +40,6 @@
 			<id>osgeo</id>
 			<url>https://repo.osgeo.org/repository/release/</url>
 		</repository>
-		<!-- after the release of matsim-cablecar 2.0.0, add its GitHub Packages repository here (README, "The cable car contrib"):
-		<repository>
-			<id>github</id>
-			<url>https://maven.pkg.github.com/TUBS-IVS/matsim-cablecar</url>
-		</repository>
-		-->
 	</repositories>
 
 	<dependencyManagement>
