@@ -83,7 +83,7 @@ import picocli.CommandLine;
  * {@code cablecar.cablecarFile}); a {@code --yaml} key that the config does not know fails, and so does a {@code --yaml} file without
  * a value; a config file that sets {@code cablecar.cablecarFile} fails. A failure gives a non-zero exit code.
  */
-@CommandLine.Command(name = "RunSiouxFallsCablecar", header = ":: Sioux Falls 2026 with a cable car ::", version = "2026.1",
+@CommandLine.Command(name = "RunSiouxFallsCablecar", header = ":: Sioux Falls 2026 with a cable car ::", version = "2026.3",
 	showDefaultValues = true,
 	description = {"", "The Sioux Falls 2026 scenario with an urban cable car. Use \"run\" to run it."},
 	footer = "--output and --iterations are required. --config is the base config of Sioux Falls 2026; the runner imports its flat ptFare"

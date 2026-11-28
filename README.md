@@ -12,7 +12,7 @@ Middle and line 2 at North. This repository adds the line, its MATSim runner and
 
 ![Map of L1 on the west side of Sioux Falls. North connects to bus 2, Middle to bus 3 and South to bus 5.](docs/img/readme-l1-map.png)
 
-The map follows the MATSim road links used by buses in both directions in the pinned v2026.2 schedule.
+The map follows the MATSim road links used by buses in both directions in the pinned v2026.3 schedule.
 The L1 station coordinates and alignment come from [the cable car input](scenarios/cablecar/cablecar.xml).
 The road network and timetable come from the [shared base revision](#the-base-scenario).
 Road network data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
@@ -54,7 +54,7 @@ straight-line distances from each station. The generated page can be moved or op
 |---|---|
 | `scenarios/siouxfalls-2026/` | The base, a git submodule of `matsim-siouxfalls-2026`. Its inputs and config are in `scenarios/siouxfalls-2026/scenarios/siouxfalls-2026/`. |
 | `scenarios/cablecar/` | The cable car files of the first line (`cablecar.xml` and four variants) and `config-cablecar.xml`, the cable car part of the config. |
-| `external/matsim-cablecar/` | The cable car contrib, a git submodule, until its 2.0.0 is released. |
+| `external/matsim-cablecar/` | The cable car contrib, built from its pinned git submodule. |
 | `src/main/java/org/matsim/run/RunSiouxFallsCablecar.java` | The runner. |
 | `scripts/figures/` | Figures and tables from runs (`make_figures.py`, `v2runs.py`, `samples.py`). |
 | `scripts/ci/` | The checks of the CI smoke run. |
@@ -123,7 +123,7 @@ file). Use the same `--sample`, `--plans`, `--yaml` and seed as the variants:
 
 ### The pt fare
 
-The runner imports the base's flat fare (1.50 USD per pt trip in v2026.2) and transaction partner from `ptFare`.
+The runner imports the base's flat fare (1.50 USD per pt trip in v2026.3) and transaction partner from `ptFare`.
 It supports one distance class covering all trips, with zero slope and no daily cap. The fare is the higher of
 `minFare` and `fareIntercept`. An incompatible fare stops the run during configuration.
 Only the cable car contrib bills passengers and splits revenue by line in `cablecar_costs.csv`.
@@ -139,28 +139,24 @@ e.g. `--config:controller.writeEventsInterval=1` for a short run):
 
 ## The base scenario
 
-`scenarios/siouxfalls-2026` is a git submodule of `matsim-siouxfalls-2026`, pinned to the shared `v2026.2` revision
-(`0badf159c7f749d7cb7e4c8c930585dc52abc50c`). To move to another version:
+`scenarios/siouxfalls-2026` is a git submodule of `matsim-siouxfalls-2026`, pinned to the shared `v2026.3` revision
+(`62bcff8bbcfed7e367d2c4aec19bbd9356b9c1ee`). The default run uses the population in the base config. For a warm start, download the
+matching equilibrium plans and checksum from the [base release](https://github.com/TUBS-IVS/matsim-siouxfalls-2026/releases/tag/v2026.3):
 
-    cd scenarios/siouxfalls-2026 && git fetch --tags && git checkout <tag or commit> && cd ../..
-    git add scenarios/siouxfalls-2026 && git commit -m "Base scenario <tag>"
+```sh
+gh release download v2026.3 -R TUBS-IVS/matsim-siouxfalls-2026 -D output/base-v2026.3 \
+  -p SHA256SUMS -p siouxfalls-2026-equilibrium-plans.xml.gz
+(cd output/base-v2026.3 && sha256sum -c SHA256SUMS)
+```
+
+The SHA-256 of the plans is `a37ac9a8541a3f5a330eaf87bd1da828b3963b79fc61fd20e0c436beb9df1e82`.
+Pass `--plans output/base-v2026.3/siouxfalls-2026-equilibrium-plans.xml.gz` to both comparison runs.
 
 ## The cable car contrib
 
-The pom depends on `org.matsim.contrib:cablecar:2.0.0-SNAPSHOT`. As long as 2.0.0 is not released, it is built from
-the git submodule `external/matsim-cablecar`, pinned to a commit of its branch `feat/v2-phase5`: `./mvnw -B install
--DskipTests` in that directory puts it into the local Maven repository (CI does the same before each build). Note that
-a SNAPSHOT in the local repository is shared by every project on the machine; build the submodule again before you
-build here if another checkout of the contrib may have installed its own 2.0.0-SNAPSHOT.
-
-After the release of 2.0.0 (GitHub Packages of TUBS-IVS/matsim-cablecar):
-
-1. In `pom.xml`, set `cablecar.version` to `2.0.0` and add the repository that is commented out there
-   (`https://maven.pkg.github.com/TUBS-IVS/matsim-cablecar`, id `github`).
-2. GitHub Packages needs a login even for reading: put a `<server>` with the id `github`, your GitHub user name and a
-   token with `read:packages` into `~/.m2/settings.xml`. In CI, use `actions/setup-java` with `server-id: github` and
-   a token that can read the packages of TUBS-IVS/matsim-cablecar.
-3. Remove the submodule (`git rm external/matsim-cablecar`) and the contrib install steps from `.github/workflows/ci.yml`.
+The study builds `org.matsim.contrib:cablecar:2.0.0` from [contrib release v2026.3](https://github.com/TUBS-IVS/matsim-cablecar/releases/tag/v2026.3)
+in `external/matsim-cablecar` (commit `e192f39587946e51117cf851b5cdb244972f15a0`). Install that submodule with `./mvnw -B install -DskipTests` before building the
+study. The local build and CI use the same source revision.
 
 ## Figures and tables
 

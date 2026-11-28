@@ -84,7 +84,7 @@ rule. The waiting areas are 60 m2 in every file.
 reads the cable car part `scenarios/cablecar/config-cablecar.xml` on top, and transfers the flat fare from `ptFare`
 into the cable car config. It configures SwissRailRaptor routing and the SBB and cable car groups
 (`SBBPt.deterministicServiceModes = cablecar`), adds the cable car supply and installs the cable car contrib, which
-bills the fare. The v2026.2 base enables SwissRailRaptor capacity learning for the full population (84,110 persons).
+bills the fare. The v2026.3 base enables SwissRailRaptor capacity learning for the full population (84,110 persons).
 The runner switches it off for smaller samples. Events and plans are written every 50 iterations and the cable car
 analysis every 10 iterations and in the first and last iteration. The runner uses MATSim 2026.0 and JDK 25.
 The published [v2 runs](siouxfalls-v2-runs.md) used 500 iterations, started from calibrated equilibrium plans and
