@@ -80,7 +80,11 @@ jobs:
           java -Xmx6g -jar target/matsim-siouxfalls-cablecar-*-runner.jar run --cablecar scenarios/cablecar/cablecar.xml \
             --output out --iterations 1 --sample 0.05 --config:controller.writeEventsInterval=1 2>&1 | tee smoke.log
           grep -q "Sample 0.05: kept" smoke.log || { echo "the sample was not applied: no 'Sample 0.05: kept' line in the log" >&2; exit 1; }
-          grep -q "Removed the module ptFare" smoke.log || { echo "the ptFare module of the base was not removed" >&2; exit 1; }
+          test -s out/output_config.xml
+          if grep -Fq 'name="ptFare"' out/output_config.xml; then
+            echo "the ptFare module of the base is present in the run config" >&2
+            exit 1
+          fi
       - run: scripts/ci/check-siouxfalls-smoke.sh out
       - run: python scripts/ci/check_fares.py out
 
