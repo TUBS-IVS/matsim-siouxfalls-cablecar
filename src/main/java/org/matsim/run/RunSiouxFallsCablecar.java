@@ -70,10 +70,9 @@ import picocli.CommandLine;
  * </pre>
  *
  * <p>The config. {@code --config} is the base config of Sioux Falls 2026 ({@link #CONFIG}, from the git submodule
- * {@code scenarios/siouxfalls-2026}). {@link #prepareConfig} reads it again into a config with the cable car groups, removes its pt
- * fare module {@code ptFare} (the fare of the base, MATSim contrib vsp; here the fare comes from the cable car contrib, and both
- * together would charge every pt trip twice), reads the cable car part {@link #CABLECAR_CONFIG} on top, sets the cable car file of
- * {@code --cablecar}, SwissRailRaptor routing, {@code cablecar} as deterministic service mode, {@code --plans} and {@code --sample}.
+ * {@code scenarios/siouxfalls-2026}). {@link #prepareConfig} reads it again into a config with the cable car groups, reads the cable car
+ * part {@link #CABLECAR_CONFIG} on top and transfers the flat fare from {@code ptFare} to the cable car contrib for billing.
+ * It sets the cable car file of {@code --cablecar}, SwissRailRaptor routing, {@code cablecar} as deterministic service mode, {@code --plans} and {@code --sample}.
  * MATSimApplication applies {@code --yaml}, the {@code --config:} overrides, {@code --iterations}, {@code --output} and {@code --runId}
  * afterwards. {@link #prepareScenario} draws the sample and adds the cable car supply, {@link #prepareControler} installs the cable car
  * ({@link Cablecar#install}, with its pt fare).
@@ -87,8 +86,8 @@ import picocli.CommandLine;
 @CommandLine.Command(name = "RunSiouxFallsCablecar", header = ":: Sioux Falls 2026 with a cable car ::", version = "2026.1",
 	showDefaultValues = true,
 	description = {"", "The Sioux Falls 2026 scenario with an urban cable car. Use \"run\" to run it."},
-	footer = "--output and --iterations are required. --config is the base config of Sioux Falls 2026; the runner removes its pt fare"
-		+ " module ptFare and reads " + RunSiouxFallsCablecar.CABLECAR_CONFIG + " on top of it (the cable car and its fare)."
+	footer = "--output and --iterations are required. --config is the base config of Sioux Falls 2026; the runner imports its flat ptFare"
+		+ " for billing by the cable car contrib and reads " + RunSiouxFallsCablecar.CABLECAR_CONFIG + " on top of it (the cable car and its fare)."
 		+ " The word run may be left out.")
 public class RunSiouxFallsCablecar extends MATSimApplication {
 
@@ -355,10 +354,9 @@ public class RunSiouxFallsCablecar extends MATSimApplication {
 		config.setContext(base);
 		ConfigGroup baseCablecar = config.getModules().get("cablecar");
 		if (baseCablecar != null && !baseCablecar.getParameterSets(CablecarConfigGroup.FareParameterSet.TYPE).isEmpty()) {
-			throw new IllegalArgumentException("The base config " + base + " has a cablecar module with a fare parameter set; the fare of this run is the one of "
-				+ CABLECAR_CONFIG + ", and a fare in the base would be overwritten without notice. Remove the fare from the base config.");
+			throw new IllegalArgumentException("The base config " + base + " has a cablecar module with a fare parameter set;"
+				+ " use ptFare in the base and set study overrides in --yaml.");
 		}
-		removeBaseFare(config);
 		URL cablecarConfig = IOUtils.resolveFileOrResource(CABLECAR_CONFIG);
 		new ConfigReader(config).parse(cablecarConfig);
 		CablecarConfigGroup cablecar = ConfigUtils.addOrGetModule(config, CablecarConfigGroup.class);
@@ -366,6 +364,7 @@ public class RunSiouxFallsCablecar extends MATSimApplication {
 			throw new IllegalArgumentException("The config files set cablecar.cablecarFile to " + cablecar.getCablecarFile()
 				+ "; the runner takes the cable car file from --cablecar. Remove the parameter from " + base + " or " + cablecarConfig);
 		}
+		transferBaseFare(config, cablecar.getFareParameters());
 		if (cablecarFile != null) {
 			cablecar.setCablecarFile(cablecarFile);
 		}
@@ -382,19 +381,65 @@ public class RunSiouxFallsCablecar extends MATSimApplication {
 		return config;
 	}
 
-	/**
-	 * Removes the pt fare module of the base config: the pt fare is the one of the cable car contrib ({@code cablecar} module,
-	 * parameter set {@code fare}), and a second fare module would charge every pt trip twice.
-	 */
-	static void removeBaseFare(Config config) {
-		if (config.getModules().containsKey(BASE_FARE_MODULE)) {
-			config.removeModule(BASE_FARE_MODULE);
-			LOG.info("Removed the module {} of the base config: the pt fare of this run is the cablecar module's parameter set fare",
-				BASE_FARE_MODULE);
-		} else {
-			LOG.info("The base config has no module {}; the pt fare of this run is the cablecar module's parameter set fare",
-				BASE_FARE_MODULE);
+	/** Transfers the VSP flat fare before MATSimApplication applies the study's overrides. */
+	private static void transferBaseFare(Config config, CablecarConfigGroup.FareParameterSet fare) {
+		ConfigGroup module = config.getModules().get(BASE_FARE_MODULE);
+		if (module == null) {
+			throw new IllegalArgumentException("Missing ptFare module in " + config.getContext());
 		}
+		checkFareKeys(module, Set.of("applyUpperBound", "upperBoundFactor"));
+		if (!"false".equalsIgnoreCase(module.getValue("applyUpperBound"))) {
+			throw new IllegalArgumentException("ptFare.applyUpperBound must be false for a flat fare per trip");
+		}
+
+		ConfigGroup rule = onlyFareSet(module, "ptFareCalculationDistanceBased");
+		checkFareKeys(rule, Set.of("minFare", "description", "order", "transactionPartner"));
+		ConfigGroup band = onlyFareSet(rule, "distanceClassLinearFare");
+		checkFareKeys(band, Set.of("maxDistance", "fareSlope", "fareIntercept"));
+		if (!band.getParameterSets().isEmpty()) {
+			throw new IllegalArgumentException("Unsupported ptFare.distanceClassLinearFare parameter sets: " + band.getParameterSets().keySet());
+		}
+		if (fareNumber(band, "maxDistance") != Double.POSITIVE_INFINITY) {
+			throw new IllegalArgumentException("ptFare.maxDistance must be Infinity to cover every trip");
+		}
+		if (fareNumber(band, "fareSlope") != 0) {
+			throw new IllegalArgumentException("ptFare.fareSlope must be zero for a flat fare");
+		}
+		fare.setFare(Math.max(fareNumber(rule, "minFare"), fareNumber(band, "fareIntercept")));
+		fare.setTransactionPartner(rule.getValue("transactionPartner"));
+		config.removeModule(BASE_FARE_MODULE);
+	}
+
+	private static ConfigGroup onlyFareSet(ConfigGroup group, String type) {
+		var sets = group.getParameterSets(type);
+		if (sets.size() != 1 || group.getParameterSets().size() != 1) {
+			throw new IllegalArgumentException("ptFare requires exactly one " + type + " in " + group.getName()
+				+ ", found " + sets.size() + " with parameter set types " + group.getParameterSets().keySet());
+		}
+		return sets.iterator().next();
+	}
+
+	private static void checkFareKeys(ConfigGroup group, Set<String> supported) {
+		for (String key : group.getParams().keySet()) {
+			if (!supported.contains(key)) {
+				throw new IllegalArgumentException("Unsupported ptFare parameter " + group.getName() + "." + key);
+			}
+		}
+	}
+
+	private static double fareNumber(ConfigGroup group, String key) {
+		// VSP initializes the distance class parameters and minFare to zero.
+		String raw = group.getParams().getOrDefault(key, "0");
+		double value;
+		try {
+			value = Double.parseDouble(raw);
+		} catch (NumberFormatException e) {
+			throw new IllegalArgumentException("Invalid ptFare." + key + ": " + raw, e);
+		}
+		if (value < 0 || Double.isNaN(value) || (Double.isInfinite(value) && !key.equals("maxDistance"))) {
+			throw new IllegalArgumentException("Invalid ptFare." + key + ": " + raw);
+		}
+		return value;
 	}
 
 	/**

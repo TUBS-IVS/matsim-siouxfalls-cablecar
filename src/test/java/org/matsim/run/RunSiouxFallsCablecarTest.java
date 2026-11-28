@@ -47,6 +47,7 @@ import org.matsim.contrib.cablecar.supply.CablecarScenarioValidator;
 import org.matsim.contrib.cablecar.supply.ValidationProblem;
 import org.matsim.contrib.cablecar.supply.ValidationProblem.Code;
 import org.matsim.core.config.Config;
+import org.matsim.core.config.ConfigGroup;
 import org.matsim.core.config.ConfigUtils;
 import org.matsim.core.config.groups.ControllerConfigGroup.CompressionType;
 import org.matsim.core.controler.OutputDirectoryHierarchy.OverwriteFileSetting;
@@ -60,7 +61,7 @@ import org.matsim.vehicles.VehicleType;
  */
 class RunSiouxFallsCablecarTest {
 
-	private static final String SIOUX_FALLS = RunSiouxFallsCablecar.CONFIG.toString();
+	private static final String SIOUX_FALLS = RunSiouxFallsCablecar.CONFIG;
 
 	@TempDir
 	Path tmp;
@@ -153,7 +154,7 @@ class RunSiouxFallsCablecarTest {
 		assertThat(scenario.getScenarioElement(CablecarSpecification.ELEMENT_NAME)).isNull();
 		assertThat(scenario.getTransitSchedule().getTransitLines().keySet().stream().map(Object::toString)).noneMatch(l -> l.startsWith("cc_"));
 		assertThat(group.getCablecarFile()).isNull();
-		assertThat(group.getFareParameters().getFare()).isEqualTo(1.5);
+		assertThat(group.getFareParameters().getFare()).isEqualTo(releaseFare());
 		assertThat(group.getSampleSize()).isEqualTo(0.05);
 		assertThat(config.getModules()).doesNotContainKey(RunSiouxFallsCablecar.BASE_FARE_MODULE);
 	}
@@ -198,7 +199,7 @@ class RunSiouxFallsCablecarTest {
 			"<!DOCTYPE config SYSTEM \"http://www.matsim.org/files/dtd/config_v2.dtd\">", "<config>",
 			"\t<module name=\"controller\">", "\t\t<param name=\"writeEventsInterval\" value=\"7\" />",
 			"\t\t<param name=\"compressionType\" value=\"zst\" />", "\t</module>",
-			"\t<module name=\"ptFare\">", "\t\t<param name=\"applyUpperBound\" value=\"false\" />", "\t</module>", "</config>", ""));
+			FLAT_FARE, "</config>", ""));
 		Config own = RunSiouxFallsCablecarProbe.config("run", "--config", file.toString(), "--output", tmp.resolve("out").toString(),
 			"--iterations", "2");
 
@@ -207,7 +208,7 @@ class RunSiouxFallsCablecarTest {
 		assertThat(own.controller().getCompressionType()).isEqualTo(CompressionType.zst);
 		assertThat(own.controller().getLastIteration()).isEqualTo(2);
 		assertThat(own.getModules()).doesNotContainKey("ptFare");
-		assertThat(ConfigUtils.addOrGetModule(own, CablecarConfigGroup.class).getFareParameters().getFare()).isEqualTo(1.5);
+		assertThat(ConfigUtils.addOrGetModule(own, CablecarConfigGroup.class).getFareParameters().getFare()).isEqualTo(3.75);
 		assertThat(ConfigUtils.addOrGetModule(own, CablecarConfigGroup.class).getWriteAnalysisInterval()).isEqualTo(10);
 
 		// the static helper of the input tests builds the config of the default command line
@@ -217,6 +218,84 @@ class RunSiouxFallsCablecarTest {
 		assertThat(helper.controller().getOutputDirectory()).isEqualTo(tmp.resolve("out").toString());
 		assertThat(helper.transit().getRoutingAlgorithmType()).isEqualTo(TransitRoutingAlgorithmType.SwissRailRaptor);
 		assertThat(helper.getModules()).doesNotContainKey("ptFare");
+	}
+
+	private static final String FLAT_FARE = """
+		<module name="ptFare">
+			<param name="applyUpperBound" value="false" />
+			<parameterset type="ptFareCalculationDistanceBased">
+				<param name="minFare" value="2.25" />
+				<param name="transactionPartner" value="test operator" />
+				<parameterset type="distanceClassLinearFare">
+					<param name="maxDistance" value="Infinity" />
+					<param name="fareSlope" value="0" />
+					<param name="fareIntercept" value="3.75" />
+				</parameterset>
+			</parameterset>
+		</module>
+		""";
+
+	private Path baseWithFare(String module) throws IOException {
+		Path path = tmp.resolve("base.xml");
+		Files.writeString(path, """
+			<?xml version="1.0" encoding="UTF-8"?>
+			<!DOCTYPE config SYSTEM "http://www.matsim.org/files/dtd/config_v2.dtd">
+			<config>
+			""" + module + "</config>");
+		return path;
+	}
+
+	@Test
+	void flatFareUsesTheHigherOfMinimumAndInterceptAndKeepsTheOperator() throws IOException {
+		Path path = baseWithFare(FLAT_FARE);
+		CablecarConfigGroup.FareParameterSet fare = ConfigUtils.addOrGetModule(config("--config", path.toString()),
+			CablecarConfigGroup.class).getFareParameters();
+		assertThat(fare.getFare()).isEqualTo(3.75);
+		assertThat(fare.getTransactionPartner()).isEqualTo("test operator");
+
+		baseWithFare(FLAT_FARE.replace("2.25", "4.25"));
+		assertThat(ConfigUtils.addOrGetModule(config("--config", path.toString()), CablecarConfigGroup.class)
+			.getFareParameters().getFare()).isEqualTo(4.25);
+	}
+
+	@Test
+	void aStudyCanOverrideTheInheritedFareAndAddASurcharge() throws IOException {
+		Path base = baseWithFare(FLAT_FARE);
+		Path variant = yaml("cablecar:", "  fare:", "  - fare: 0.0", "    cablecarSurcharge: 0.75");
+		CablecarConfigGroup.FareParameterSet fare = ConfigUtils.addOrGetModule(
+			config("--config", base.toString(), "--yaml", variant.toString()), CablecarConfigGroup.class).getFareParameters();
+		assertThat(fare.getFare()).isZero();
+		assertThat(fare.getCablecarSurcharge()).isEqualTo(0.75);
+		assertThat(fare.getTransactionPartner()).isEqualTo("test operator");
+	}
+
+	@Test
+	void incompatibleBaseFaresIdentifyTheOffendingParameter() throws IOException {
+		for (var change : List.of(
+			List.of("false", "true", "applyUpperBound"),
+			List.of("Infinity", "1000", "maxDistance"),
+			List.of("\"0\"", "\"0.12\"", "fareSlope"),
+			List.of("3.75", "NaN", "fareIntercept"),
+			List.of("2.25", "-1", "minFare"),
+			List.of("transactionPartner", "fareZoneShp", "fareZoneShp"),
+			List.of("ptFareCalculationDistanceBased", "ptFareCalculationFareZoneBased", "ptFareCalculationFareZoneBased"),
+			List.of("</module>", "<parameterset type=\"ptFareCalculationDistanceBased\" /></module>", "ptFareCalculationDistanceBased"),
+			List.of("distanceClassLinearFare", "futureClass", "futureClass"))) {
+			Path file = baseWithFare(FLAT_FARE.replace(change.get(0), change.get(1)));
+			assertThatThrownBy(() -> config("--config", file.toString())).as(change.toString())
+				.isInstanceOf(IllegalArgumentException.class).hasMessageContaining("ptFare").hasMessageContaining(change.get(2));
+		}
+		Path missing = baseWithFare("");
+		assertThatThrownBy(() -> config("--config", missing.toString())).hasMessageContaining("ptFare");
+	}
+
+	/** Expected charge from the published base config, before the application reads the study overlay. */
+	private static double releaseFare() {
+		ConfigGroup module = ConfigUtils.loadConfig(SIOUX_FALLS).getModules().get("ptFare");
+		ConfigGroup rule = module.getParameterSets("ptFareCalculationDistanceBased").iterator().next();
+		ConfigGroup band = rule.getParameterSets("distanceClassLinearFare").iterator().next();
+		return Math.max(Double.parseDouble(rule.getParams().getOrDefault("minFare", "0")),
+			Double.parseDouble(band.getParams().getOrDefault("fareIntercept", "0")));
 	}
 
 	/** The base config has the pt fare of MATSim contrib vsp (module ptFare); the runner removes it, the cable car contrib charges. */
@@ -229,7 +308,7 @@ class RunSiouxFallsCablecarTest {
 
 		assertThat(config.getModules()).doesNotContainKey("ptFare");
 		CablecarConfigGroup.FareParameterSet fare = ConfigUtils.addOrGetModule(config, CablecarConfigGroup.class).getFareParameters();
-		assertThat(fare.getFare()).isEqualTo(1.5);
+		assertThat(fare.getFare()).isEqualTo(releaseFare());
 		assertThat(fare.getCablecarSurcharge()).isZero();
 	}
 
@@ -248,7 +327,7 @@ class RunSiouxFallsCablecarTest {
 		Config config = config("--yaml", file.toString());
 
 		CablecarConfigGroup.FareParameterSet fare = ConfigUtils.addOrGetModule(config, CablecarConfigGroup.class).getFareParameters();
-		assertThat(fare.getFare()).isEqualTo(1.5);
+		assertThat(fare.getFare()).isEqualTo(releaseFare());
 		assertThat(fare.getCablecarSurcharge()).isEqualTo(0.5);
 	}
 
@@ -312,7 +391,7 @@ class RunSiouxFallsCablecarTest {
 			assertThat(ConfigUtils.addOrGetModule(config, SwissRailRaptorConfigGroup.class).isUseCapacityConstraints()).isTrue();
 			assertThat(Path.of(config.plans().getInputFile())).isEqualTo(plans);
 			// the fare of the cable car contrib
-			assertThat(ConfigUtils.addOrGetModule(config, CablecarConfigGroup.class).getFareParameters().getFare()).isEqualTo(1.5);
+			assertThat(ConfigUtils.addOrGetModule(config, CablecarConfigGroup.class).getFareParameters().getFare()).isEqualTo(releaseFare());
 		}
 	}
 
