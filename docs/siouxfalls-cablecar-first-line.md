@@ -164,3 +164,5 @@ No comparison on this page (the comparison with the base is in the [v2 runs](sio
 claim (500 iterations, one seed, innovation switched off after iteration 450), no calibration of cabin, headway or
 profiles (synthetic placeholders). The reasons for the placement are a
 screening of travel times and transfers; the run shows what MATSim makes of the line, not a forecast.
+
+Earlier illustrations, including the two-seat stress run, are in the [historical figures from the contrib](historical-contrib-figures/README.md).
