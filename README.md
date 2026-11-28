@@ -72,9 +72,9 @@ From an IDE, run the main class `org.matsim.run.RunSiouxFallsCablecar` with the 
 | `--plans <file>` | Input plans, e.g. the plans of an earlier run. A `--config:plans.inputPlansFile=` wins over it. |
 | `--help` | Print all options. |
 
-How the config is built: the base config; the runner removes its module `ptFare`; then `scenarios/cablecar/config-cablecar.xml`
-on top; then the cable car file of `--cablecar`, SwissRailRaptor routing and `--plans` and `--sample`; then `--yaml`,
-`--config:`, and last `--iterations`, `--output`, `--runId`. Everything except the cable car part comes from the base,
+The runner reads the base config and `scenarios/cablecar/config-cablecar.xml`, then transfers the flat fare from
+`ptFare` to the cable car contrib. It sets the cable car file, SwissRailRaptor routing, `--plans` and `--sample`.
+MATSim applies `--yaml`, then `--config:`, and finally `--iterations`, `--output` and `--runId`. Everything except the cable car part comes from the base,
 so a new base version (for example with calibrated mode constants) needs no change here. Paths in options are relative
 to the working directory, paths in `--config:` values to the base config.
 
@@ -99,11 +99,12 @@ file). Use the same `--sample`, `--plans`, `--yaml` and seed as the variants:
 
 ### The pt fare
 
-The base charges 1.50 USD per pt trip with the `PtFareModule` of MATSim contrib vsp (module `ptFare`). Here the
-fare comes from the cable car contrib (`FareModule`, installed by `Cablecar.install`; module `cablecar`, parameter set
-`fare` in `config-cablecar.xml`): the same 1.50 USD per pt trip, plus an optional surcharge per trip with a cable car
-ride (`cablecarSurcharge`, 0 here), with the revenue split by line in `cablecar_costs.csv`. Both modules together would
-charge every pt trip twice, so the runner removes `ptFare` and this project does not depend on contrib vsp.
+The runner imports the base's flat fare (1.50 USD per pt trip in v2026.2) and transaction partner from `ptFare`.
+It supports one distance class covering all trips, with zero slope and no daily cap. The fare is the higher of
+`minFare` and `fareIntercept`. An incompatible fare stops the run during configuration.
+Only the cable car contrib bills passengers and splits revenue by line in `cablecar_costs.csv`.
+The local overlay sets `cablecarSurcharge`. A study can override the inherited fare and surcharge in the
+`cablecar.fare` parameter set via `--yaml`.
 
 The contrib charges at the first boarding of a trip, as a `PersonMoneyEvent` with the purpose `pt fare` (the purpose
 of the base) and the reference `trip <n>`. A trip that is still running at the end of the simulation has therefore
