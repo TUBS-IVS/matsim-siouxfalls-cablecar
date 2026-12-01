@@ -12,7 +12,7 @@ Middle and line 2 at North. This repository adds the line, its MATSim runner and
 
 ![Map of L1 on the west side of Sioux Falls. North connects to bus 2, Middle to bus 3 and South to bus 5.](docs/img/readme-l1-map.png)
 
-The map follows the MATSim road links used by buses in both directions in the pinned v2026.3 schedule.
+The map follows the MATSim road links used by buses in both directions in the pinned v2026.4 schedule.
 The L1 station coordinates and alignment come from [the cable car input](scenarios/cablecar/cablecar.xml).
 The road network and timetable come from the [shared base revision](#the-base-scenario).
 Road network data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
@@ -123,7 +123,7 @@ file). Use the same `--sample`, `--plans`, `--yaml` and seed as the variants:
 
 ### The pt fare
 
-The runner imports the base's flat fare (1.50 USD per pt trip in v2026.3) and transaction partner from `ptFare`.
+The runner imports the base's flat fare (1.50 USD per pt trip in v2026.4) and transaction partner from `ptFare`.
 It supports one distance class covering all trips, with zero slope and no daily cap. The fare is the higher of
 `minFare` and `fareIntercept`. An incompatible fare stops the run during configuration.
 Only the cable car contrib bills passengers and splits revenue by line in `cablecar_costs.csv`.
@@ -139,18 +139,18 @@ e.g. `--config:controller.writeEventsInterval=1` for a short run):
 
 ## The base scenario
 
-`scenarios/siouxfalls-2026` is a git submodule of `matsim-siouxfalls-2026`, pinned to the shared `v2026.3` revision
-(`62bcff8bbcfed7e367d2c4aec19bbd9356b9c1ee`). The default run uses the population in the base config. For a warm start, download the
-matching equilibrium plans and checksum from the [base release](https://github.com/TUBS-IVS/matsim-siouxfalls-2026/releases/tag/v2026.3):
+`scenarios/siouxfalls-2026` is a git submodule of `matsim-siouxfalls-2026`, pinned to the shared `v2026.4` revision
+(`4d0c991a952c52a5ccbdf3594031d7c398715677`). The default run uses the population in the base config. For a warm start, download the
+matching equilibrium plans and checksum from the [base release](https://github.com/TUBS-IVS/matsim-siouxfalls-2026/releases/tag/v2026.4):
 
 ```sh
-gh release download v2026.3 -R TUBS-IVS/matsim-siouxfalls-2026 -D output/base-v2026.3 \
+gh release download v2026.4 -R TUBS-IVS/matsim-siouxfalls-2026 -D output/base-v2026.4 \
   -p SHA256SUMS -p siouxfalls-2026-equilibrium-plans.xml.gz
-(cd output/base-v2026.3 && sha256sum -c SHA256SUMS)
+(cd output/base-v2026.4 && sha256sum -c SHA256SUMS)
 ```
 
-The SHA-256 of the plans is `a37ac9a8541a3f5a330eaf87bd1da828b3963b79fc61fd20e0c436beb9df1e82`.
-Pass `--plans output/base-v2026.3/siouxfalls-2026-equilibrium-plans.xml.gz` to both comparison runs.
+The SHA-256 of the plans is `2347b28605d6ada8cb6e5f5efb6c77a6fc6ff1f1256287a69dfffad239e91424`.
+Pass `--plans output/base-v2026.4/siouxfalls-2026-equilibrium-plans.xml.gz` to both comparison runs.
 
 ## The cable car contrib
 

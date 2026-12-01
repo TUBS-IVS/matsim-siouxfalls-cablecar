@@ -23,8 +23,8 @@ ratios marked "(computed here)" are computed from those numbers.
 The README comparison uses the archived `output/v2/base` and `output/v2/cablecar` runs. The archive checkout
 (`2457be5`) pinned the base scenario at `d5e5c90731909f645371203f25558cde36ca5254` and the cable car
 contrib at `36d7058f544564ab997c6714afe1f39b9dd213ee`. Both commands used the same runner JAR and the
-`base-case1-stationarity/runs/000/000.output_plans.xml.gz` warm start. The README map uses the shared `v2026.3`
-network and schedule. New runs default to the population shipped with `v2026.3`.
+`base-case1-stationarity/runs/000/000.output_plans.xml.gz` warm start. The README map uses the shared `v2026.4`
+network and schedule. New runs default to the population shipped with `v2026.4`.
 
 | Run | Cable car file | Cabin | Headway | Why |
 |---|---|---|---|---|
